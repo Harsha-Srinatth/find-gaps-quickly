@@ -8,10 +8,8 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from find_gaps_quickly.languages import LANGUAGE_BY_EXTENSION
 from find_gaps_quickly.models import SourceFile
-
-# Phase 5 moves this into languages/, so each language lists its own endings.
-LANGUAGE_BY_EXTENSION = {".py": "python"}
 
 # Folders that never hold the project's own code.
 TOOL_FOLDERS = frozenset(

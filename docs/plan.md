@@ -12,8 +12,8 @@ Work on one phase at a time. Each phase ends with tests, an explanation and a su
 | 2 | Quality checks | Ruff (finds mistakes and formats code) and test settings | One command each for checks and tests | Done |
 | 3 | Data shapes | What a file, function and import look like in our code | Each fact stores its file, line and whether it is certain | Done |
 | 4 | File scanner | Finds Python files, read-only, skipping folders like `.venv` | It lists the right files in a small sample repo | Done |
-| 5 | Python reader | tree-sitter pulls out functions, classes and imports | The sample repo gives the expected facts | Next |
-| 6 | Storage | Saves facts in SQLite and remembers each file's fingerprint (hash) | A second scan skips unchanged files | |
+| 5 | Python reader | tree-sitter pulls out functions, classes and imports | The sample repo gives the expected facts | Done |
+| 6 | Storage | Saves facts in SQLite and remembers each file's fingerprint (hash) | A second scan skips unchanged files | Next |
 | 7 | Import links | Connects `from shop.cart import total` to `shop/cart.py` | Links are correct, and unclear ones are marked as unsure | |
 | 8 | Full command | `scan` and `show` run everything together | It maps one real open-source repo | |
 
