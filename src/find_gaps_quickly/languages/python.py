@@ -6,11 +6,17 @@ tree-sitter turns the code into a tree. We never run the code we read.
 import ast
 import io
 import tokenize
+from collections.abc import Sequence
 
 import tree_sitter_python
 from tree_sitter import Language, Node, Parser, Query, QueryCursor
 
-from find_gaps_quickly.languages.base import FileFacts, UnreadableCodeError
+from find_gaps_quickly.languages.base import (
+    FileFacts,
+    LinkResult,
+    UnreadableCodeError,
+)
+from find_gaps_quickly.languages.python_links import find_links
 from find_gaps_quickly.models import (
     Certainty,
     Import,
@@ -73,6 +79,11 @@ class PythonReader:
             imports=tuple(sorted(imports, key=lambda fact: fact.location.line)),
             has_syntax_error=has_error,
         )
+
+    def link(
+        self, paths: Sequence[str], symbols: Sequence[Symbol], imports: Sequence[Import]
+    ) -> LinkResult:
+        return find_links(paths, symbols, imports)
 
 
 def _to_utf8(code: bytes) -> bytes:

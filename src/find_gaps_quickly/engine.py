@@ -1,4 +1,4 @@
-"""Runs the steps in order: find files, read them, save the facts.
+"""Runs the steps in order: find files, read them, connect them, save the facts.
 
 The command line calls this. A website or MCP server can call it too.
 """
@@ -7,7 +7,7 @@ import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 
-from find_gaps_quickly.languages import READER_BY_LANGUAGE
+from find_gaps_quickly.languages import READER_BY_LANGUAGE, READERS
 from find_gaps_quickly.languages.base import LanguageReader, UnreadableCodeError
 from find_gaps_quickly.models import SkippedPath
 from find_gaps_quickly.scanner import scan
@@ -60,12 +60,35 @@ def update_map(root: Path, code_map: CodeMap) -> UpdateReport:
         removed = saved.keys() - current
         code_map.remove_files(removed)
         code_map.replace_skipped(skipped)
+        _connect_files(code_map)
 
     return UpdateReport(
         analysed=analysed,
         unchanged=len(current) - analysed,
         removed=len(removed),
     )
+
+
+def _connect_files(code_map: CodeMap) -> None:
+    """Connect every import again, even in files that did not change.
+
+    One new or deleted file can change what imports in other files point to.
+    """
+    files = code_map.files()
+    symbols = code_map.symbols()
+    imports = code_map.imports()
+    links = []
+    missing = []
+    for reader in READERS:
+        paths = {file.path for file in files if file.language == reader.language}
+        result = reader.link(
+            sorted(paths),
+            [item for item in symbols if item.location.path in paths],
+            [item for item in imports if item.location.path in paths],
+        )
+        links += result.links
+        missing += result.missing
+    code_map.replace_links(links, missing)
 
 
 def _fingerprint(reader: LanguageReader, code: bytes) -> str:

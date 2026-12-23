@@ -15,7 +15,9 @@ from find_gaps_quickly.languages.base import FileFacts
 from find_gaps_quickly.models import (
     Certainty,
     Import,
+    Link,
     Location,
+    MissingImport,
     SkippedPath,
     SourceFile,
     Symbol,
@@ -27,7 +29,7 @@ APPLICATION_ID = 0x46475131
 
 # Increase this when the tables change. A map is only a saved copy of facts we
 # can read again, so older maps are emptied and filled by the next scan.
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 _TABLES = """
 CREATE TABLE about (
@@ -54,12 +56,27 @@ CREATE TABLE imports (
     names TEXT NOT NULL,
     certainty TEXT NOT NULL
 );
+CREATE TABLE links (
+    path TEXT NOT NULL REFERENCES files (path) ON DELETE CASCADE,
+    line INTEGER NOT NULL,
+    target TEXT NOT NULL REFERENCES files (path) ON DELETE CASCADE,
+    certainty TEXT NOT NULL
+);
+CREATE TABLE missing_imports (
+    path TEXT NOT NULL REFERENCES files (path) ON DELETE CASCADE,
+    line INTEGER NOT NULL,
+    module TEXT NOT NULL,
+    reason TEXT NOT NULL
+);
 CREATE TABLE skipped (
     path TEXT NOT NULL,
     reason TEXT NOT NULL
 );
 CREATE INDEX symbols_by_path ON symbols (path);
 CREATE INDEX imports_by_path ON imports (path);
+CREATE INDEX links_by_path ON links (path);
+CREATE INDEX links_by_target ON links (target);
+CREATE INDEX missing_imports_by_path ON missing_imports (path);
 """
 
 
@@ -174,6 +191,26 @@ class CodeMap:
             "DELETE FROM files WHERE path = ?", [(path,) for path in paths]
         )
 
+    def replace_links(
+        self, links: Iterable[Link], missing: Iterable[MissingImport]
+    ) -> None:
+        self._db.execute("DELETE FROM links")
+        self._db.execute("DELETE FROM missing_imports")
+        self._db.executemany(
+            "INSERT INTO links VALUES (?, ?, ?, ?)",
+            [
+                (item.location.path, item.location.line, item.target, item.certainty)
+                for item in links
+            ],
+        )
+        self._db.executemany(
+            "INSERT INTO missing_imports VALUES (?, ?, ?, ?)",
+            [
+                (item.location.path, item.location.line, item.module, item.reason)
+                for item in missing
+            ],
+        )
+
     def replace_skipped(self, skipped: Iterable[SkippedPath]) -> None:
         self._db.execute("DELETE FROM skipped")
         self._db.executemany(
@@ -230,6 +267,32 @@ class CodeMap:
                 certainty=Certainty(certainty),
             )
             for path, line, module, names, certainty in rows
+        ]
+
+    def links(self) -> list[Link]:
+        rows = self._db.execute(
+            "SELECT path, line, target, certainty FROM links "
+            "ORDER BY path, line, target"
+        )
+        return [
+            Link(
+                location=Location(path=path, line=line),
+                target=target,
+                certainty=Certainty(certainty),
+            )
+            for path, line, target, certainty in rows
+        ]
+
+    def missing_imports(self) -> list[MissingImport]:
+        rows = self._db.execute(
+            "SELECT path, line, module, reason FROM missing_imports "
+            "ORDER BY path, line, module"
+        )
+        return [
+            MissingImport(
+                location=Location(path=path, line=line), module=module, reason=reason
+            )
+            for path, line, module, reason in rows
         ]
 
     def skipped(self) -> list[SkippedPath]:

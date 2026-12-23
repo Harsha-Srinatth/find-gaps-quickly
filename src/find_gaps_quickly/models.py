@@ -76,6 +76,27 @@ class Import:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class Link:
+    """One file uses another file in the same repository."""
+
+    location: Location  # the import, in the file that needs the other one
+    target: str  # the file it needs
+    certainty: Certainty
+
+    def __post_init__(self) -> None:
+        _check_repo_path(self.target)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class MissingImport:
+    """An import that should point inside the repository, but no file matches."""
+
+    location: Location
+    module: str
+    reason: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class SkippedPath:
     """A file or folder that was left out, and why."""
 

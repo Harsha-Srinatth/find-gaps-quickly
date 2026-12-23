@@ -14,8 +14,8 @@ Work on one phase at a time. Each phase ends with tests, an explanation and a su
 | 4 | File scanner | Finds Python files, read-only, skipping folders like `.venv` | It lists the right files in a small sample repo | Done |
 | 5 | Python reader | tree-sitter pulls out functions, classes and imports | The sample repo gives the expected facts | Done |
 | 6 | Storage | Saves facts in SQLite and remembers each file's fingerprint (hash) | A second scan skips unchanged files | Done |
-| 7 | Import links | Connects `from shop.cart import total` to `shop/cart.py` | Links are correct, and unclear ones are marked as unsure | Next |
-| 8 | Full command | `scan` and `show` run everything together | It maps one real open-source repo | |
+| 7 | Import links | Connects `from shop.cart import total` to `shop/cart.py` | Links are correct, and unclear ones are marked as unsure | Done |
+| 8 | Full command | `scan` and `show` run everything together | It maps one real open-source repo | Next |
 
 ## Folder structure
 
@@ -30,10 +30,10 @@ find-gaps-quickly/
 │   ├── scanner.py             phase 4   finds files
 │   ├── languages/             phase 5
 │   │   ├── base.py                      rules every language follows
-│   │   └── python.py                    first language
+│   │   ├── python.py                    first language
+│   │   └── python_links.py    phase 7   connects imports to files
 │   ├── storage.py             phase 6   only file that uses SQLite
-│   ├── engine.py              phase 6   runs the steps in order
-│   └── links.py               phase 7   connects files
+│   └── engine.py              phase 6   runs the steps in order
 └── tests/
     └── sample_repo/           phase 4   tiny fake project
 

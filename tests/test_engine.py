@@ -123,3 +123,48 @@ def test_a_map_belongs_to_one_folder(repo, code_map, tmp_path, write):
         update_map(tmp_path / "other", code_map)
 
     assert len(code_map.files()) == 4
+
+
+def links(code_map):
+    return [
+        (str(link.location), link.target, str(link.certainty))
+        for link in code_map.links()
+    ]
+
+
+def missing(code_map):
+    return [(str(item.location), item.module) for item in code_map.missing_imports()]
+
+
+def test_files_are_connected(repo, code_map):
+    update_map(repo, code_map)
+
+    assert links(code_map) == [
+        ("app.py:3", "shop/cart.py", "certain"),
+        ("app.py:4", "shop/payments.py", "certain"),
+        ("shop/payments.py:5", "shop/cart.py", "certain"),
+    ]
+    assert missing(code_map) == []
+
+
+def test_a_deleted_file_changes_the_links_of_unchanged_files(repo, code_map):
+    update_map(repo, code_map)
+    (repo / "shop/cart.py").unlink()
+
+    assert update_map(repo, code_map) == report(unchanged=3, removed=1)
+    assert links(code_map) == [("app.py:4", "shop/payments.py", "certain")]
+    assert missing(code_map) == [
+        ("app.py:3", "shop.cart"),
+        ("shop/payments.py:5", ".cart"),
+    ]
+
+
+def test_updating_again_does_not_save_anything_twice(repo, code_map, write):
+    write(repo / "old.py", "from shop.gone import x")
+    update_map(repo, code_map)
+    before = (links(code_map), missing(code_map))
+
+    update_map(repo, code_map)
+
+    assert (links(code_map), missing(code_map)) == before
+    assert missing(code_map) == [("old.py:1", "shop.gone")]
