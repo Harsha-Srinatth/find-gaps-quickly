@@ -1,0 +1,148 @@
+{
+  "about": "Real features that were added to InvenTree. The descriptions were written from the text of each pull request, before looking at which files changed.",
+  "repository": "inventree/InvenTree",
+  "licence": "MIT",
+  "split_rule": "Sort by the SHA-256 of 'inventree-<pull request>'. The first 10 are practice, the rest are final.",
+  "questions": [
+    {
+      "pull_request": 13509,
+      "merged_on": "2026-12-10",
+      "group": "practice",
+      "title": "Allocate stock for part of a build order",
+      "description": "When stock is allocated to a build order automatically, let the user enter an output quantity. Only the stock needed for that many finished items should be allocated, instead of the stock for the whole order."
+    },
+    {
+      "pull_request": 13199,
+      "merged_on": "2026-12-04",
+      "group": "final",
+      "title": "Let plugins act on selected table rows",
+      "description": "Plugins should be able to add their own action buttons above a table. When a user selects rows and clicks the button, the plugin receives the selected records. By default an action needs at least one selected row."
+    },
+    {
+      "pull_request": 13339,
+      "merged_on": "2026-11-21",
+      "group": "practice",
+      "title": "Add parameters to stock location types",
+      "description": "Users can already attach parameters to other kinds of records. Allow the same for stock location types, for example to store the inner width and depth of a drawer. API users should be able to ask for these parameters when they list or open location types."
+    },
+    {
+      "pull_request": 13169,
+      "merged_on": "2026-11-10",
+      "group": "practice",
+      "title": "Allow basic authentication to be turned off",
+      "description": "Add a server configuration option that turns off signing in to the API with a plain username and password. It should stay on by default."
+    },
+    {
+      "pull_request": 13166,
+      "merged_on": "2026-11-04",
+      "group": "practice",
+      "title": "Exclude some locations from available stock",
+      "description": "Add an option to a stock location that marks it as not counting towards available stock, for example a lab or a research area. Items stored there should be left out of available stock calculations without changing the status of each item."
+    },
+    {
+      "pull_request": 13141,
+      "merged_on": "2026-11-01",
+      "group": "final",
+      "title": "Warn users when an access token is created",
+      "description": "Send the user a security notification when an API token is issued for their account, whether it was made through the API, the website or by an administrator. Also warn users who have no email address, because security alerts cannot reach them."
+    },
+    {
+      "pull_request": 13030,
+      "merged_on": "2026-10-23",
+      "group": "final",
+      "title": "Prove the identity of a server without revealing its ID",
+      "description": "Each installation has a private instance ID. Add a way for another system to check that it is talking to the right installation, using a calculated proof that changes over time, without exposing the ID itself."
+    },
+    {
+      "pull_request": 9768,
+      "merged_on": "2026-10-17",
+      "group": "final",
+      "title": "Add a delivery address to purchase orders",
+      "description": "Let users choose a delivery address for a purchase order from the saved company addresses. It should be available through the API and in the administration pages."
+    },
+    {
+      "pull_request": 12978,
+      "merged_on": "2026-10-15",
+      "group": "final",
+      "title": "Add a first-time user guide",
+      "description": "Show new users a short guided tour of the interface, offered first as a notification, until they finish or dismiss it. The server should remember which tips each user has completed, so more tours can be added later."
+    },
+    {
+      "pull_request": 12982,
+      "merged_on": "2026-10-13",
+      "group": "final",
+      "title": "Record when a setting was changed through the API",
+      "description": "Keep track of whether a setting was changed by someone through the API, so it can be told apart from settings that still have their default value. This information should be stored on the server and not shown in the API."
+    },
+    {
+      "pull_request": 12900,
+      "merged_on": "2026-09-26",
+      "group": "practice",
+      "title": "Let plugins add their own pages",
+      "description": "Allow plugins to register new pages, with their own web address inside the application, in the same way they can already add panels and dashboard items."
+    },
+    {
+      "pull_request": 12850,
+      "merged_on": "2026-09-16",
+      "group": "final",
+      "title": "Stop storing API tokens as plain text",
+      "description": "Store only a protected, hashed form of each new API token, so someone who can read the database cannot use the tokens. Tokens that were issued earlier must keep working."
+    },
+    {
+      "pull_request": 12842,
+      "merged_on": "2026-09-15",
+      "group": "practice",
+      "title": "Hide parts of the application that are not used",
+      "description": "Let administrators switch off sales orders, purchase orders and build orders, so they no longer appear in the interface. Settings should also be able to show a warning or an information text about the effect of changing them."
+    },
+    {
+      "pull_request": 12731,
+      "merged_on": "2026-09-05",
+      "group": "final",
+      "title": "Turn on the OAuth2 login provider by default",
+      "description": "The application can act as an OAuth2 and OpenID Connect provider for other apps, but this is off by default. Turn it on by default, let administrators manage the connected applications, and create a default client when the server starts."
+    },
+    {
+      "pull_request": 12713,
+      "merged_on": "2026-08-31",
+      "group": "final",
+      "title": "Manage users from an identity provider with SCIM",
+      "description": "Support the SCIM standard, so a company's identity system can create, update and remove users and groups in the application automatically."
+    },
+    {
+      "pull_request": 12698,
+      "merged_on": "2026-08-28",
+      "group": "practice",
+      "title": "Let plugins define well-known web addresses",
+      "description": "Give plugins a way to add entries under the standard /.well-known/ address of the server, for example for authentication or automatic discovery by other systems."
+    },
+    {
+      "pull_request": 12472,
+      "merged_on": "2026-07-26",
+      "group": "final",
+      "title": "Choose the default for merging purchase order lines",
+      "description": "When a line is added to a purchase order, it can be merged with an existing line for the same part. Add a global setting for whether this is on by default, and use it when an API request does not say."
+    },
+    {
+      "pull_request": 12022,
+      "merged_on": "2026-06-24",
+      "group": "practice",
+      "title": "Merge stock when it is moved to a new location",
+      "description": "When stock is transferred, optionally merge it into matching stock that is already in the destination, instead of keeping two separate items. Add a global setting for the default choice, and record the merge in the stock history."
+    },
+    {
+      "pull_request": 9570,
+      "merged_on": "2026-05-22",
+      "group": "practice",
+      "title": "Let plugins add buttons to page headers",
+      "description": "Allow plugins to add their own action buttons to the header of a page, next to the actions the application already shows there."
+    },
+    {
+      "pull_request": 11631,
+      "merged_on": "2026-05-10",
+      "group": "practice",
+      "title": "Use physical units in a bill of materials",
+      "description": "Let users enter the amount of a bill of materials line with a unit, such as 50 cm of cable. The application should convert it to the unit of the part and calculate the quantity from it."
+    }
+  ]
+}
