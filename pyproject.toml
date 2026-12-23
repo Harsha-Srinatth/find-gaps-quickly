@@ -1,0 +1,28 @@
+[project]
+name = "find-gaps-quickly"
+version = "0.1.0"
+description = "Shows where an AI feature fits in an existing codebase and which files it affects (working name)"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "tree-sitter>=0.27.0",
+    "tree-sitter-python>=0.25.0",
+]
+
+# Connects the typed command to the main() function in cli.py.
+[project.scripts]
+find-gaps-quickly = "find_gaps_quickly.cli:main"
+
+# Tells pip and uv how to install the code in src/ as a package.
+[build-system]
+requires = ["uv_build>=0.12.2,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv]
+# Copy files instead of hard-linking them: OneDrive folders can reject hard links.
+link-mode = "copy"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]

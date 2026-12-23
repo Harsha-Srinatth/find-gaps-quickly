@@ -1,0 +1,24 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+
+# Secrets: never commit these
+.env
+.env.*
+!.env.example
+
+# Code maps created by the tool
+*.db
+*.sqlite
+*.sqlite3
+
+# Personal settings
+.claude/settings.local.json
+.vscode/
+.idea/
