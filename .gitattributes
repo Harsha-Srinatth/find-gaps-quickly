@@ -1,0 +1,2 @@
+# Use the same line endings on every computer, so unchanged files never look changed.
+* text=auto eol=lf

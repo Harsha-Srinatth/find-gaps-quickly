@@ -25,4 +25,20 @@ link-mode = "copy"
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Show a short reason for every test that did not pass, including skipped ones.
+addopts = "-ra --strict-markers"
+
+[tool.ruff.lint]
+select = [
+    "E",   # basic style errors
+    "F",   # real mistakes, such as unused imports or unknown names
+    "I",   # import order
+    "B",   # code that often hides a bug
+    "UP",  # old Python style that has a newer form
+    "SIM", # code that can be simpler
 ]

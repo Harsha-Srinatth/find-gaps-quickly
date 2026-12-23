@@ -21,10 +21,12 @@ pip install .
 find-gaps-quickly --help
 ```
 
-## Run the tests
+## Check the code
 
 ```
-uv run pytest
+uv run pytest                  # run the tests
+uv run ruff check .            # find mistakes
+uv run ruff format .           # fix the layout
 ```
 
 ## Project plan

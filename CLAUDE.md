@@ -177,6 +177,7 @@ Decided on 23 December 2026.
 | Storage | SQLite | One local file, no server, built into Python |
 | Interface | Command line first | Tests the main idea before building a UI |
 | Tests | pytest | Simple and widely used |
+| Code checks | Ruff | One fast tool that finds mistakes and formats code |
 
 **Add later, only when needed:** React for diagrams, FastAPI to connect it, MCP for agents, and embeddings only if tests show they improve accuracy.
 
@@ -197,7 +198,11 @@ Decided on 23 December 2026.
 - Run something: `uv run <command>`
 - Add a package: `uv add <package>`, then regenerate `requirements.txt`:
   `uv export --format requirements-txt --no-hashes --no-emit-project --output-file requirements.txt`
-- Run the tests: `uv run pytest`
+- Before every commit, all three must pass:
+  - Tests: `uv run pytest`
+  - Find mistakes: `uv run ruff check .`
+  - Check formatting: `uv run ruff format --check .` (fix it with `uv run ruff format .`)
+- The GitHub repo is public. Never commit anything private.
 
 **Plan:** the phases and folder structure are in `docs/plan.md`. Work on one phase at a time and update its status there.
 
