@@ -1,4 +1,4 @@
-# Plan: the first 8 phases
+# Plan: phases 1 to 8 (done)
 
 These phases build a working code map. None of them use an AI model.
 
@@ -48,6 +48,40 @@ Later: search/, ai/, evaluation/, mcp/, web/
 - Each language lives in its own file in `languages/`.
 - All AI calls stay in `ai/`.
 
-## After phase 8
+# Plan: phases 9 to 16
 
-Next: search, the AI adapter, then the accuracy test. The accuracy test comes before any website, because it shows whether the tool beats Claude Code alone.
+These phases answer the main question: can this tool predict which files a new feature will affect, better than Claude Code alone?
+
+**Main idea:** build the accuracy test before the search. Then every improvement gets a score, and we keep only what helps.
+
+| # | Phase | What we add | Done when | Uses AI | Status |
+|---|---|---|---|---|---|
+| 9 | Test questions | One open-source repo, and 20 real features already added to it | Each has a description, the code from before, and the files that changed | No | Next |
+| 10 | Scoring | Recall, precision, time and cost | Scores match examples worked out by hand | No | |
+| 11 | Keyword search | Ranks files by matching words, using SQLite's built-in search | We have a first real score | No | |
+| 12 | Follow the links | Adds files connected to the best matches | We know if it raises the score, and drop it if not | No | |
+| 13 | AI adapter | `ask_model()` using a Claude plan | It returns valid answers and handles errors and limits | A little | |
+| 14 | AI ranking | AI picks from the search results and explains why | Every file it names really exists | Yes | |
+| 15 | Claude Code baseline | The same questions to Claude Code alone | Same questions, code and scoring | Yes | |
+| 16 | Comparison | One report of all results, good or bad | We can decide what to do next | No | |
+
+New code goes in `evaluation/`, `search/` and `ai/`.
+
+## Keeping the test fair
+
+- Use 10 features for practice and 10 for the final score. Improve the tool using only the practice features.
+- Descriptions must not name the files that changed.
+- Give the tool and Claude Code the old code without its later Git history.
+- Count new files separately, because the tool cannot find a file that does not exist yet.
+- AI models may remember famous projects ([study](https://arxiv.org/html/2506.12286v3)), so prefer recent features.
+- 20 features show a direction, not proof. The final published test needs more features and the API.
+
+## If the tool does not beat Claude Code
+
+Stop after phase 16 and rethink the approach before building a website.
+
+**Similar research:** [LocAgent](https://arxiv.org/html/2503.09089v1) also uses a code map and AI to find the right files.
+
+## After phase 16
+
+Three AI feature suggestions, each with a before-and-after diagram and the affected files.
