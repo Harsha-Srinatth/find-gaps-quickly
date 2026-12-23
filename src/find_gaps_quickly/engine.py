@@ -5,12 +5,13 @@ The command line calls this. A website or MCP server can call it too.
 
 import hashlib
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 from find_gaps_quickly.languages import READER_BY_LANGUAGE, READERS
 from find_gaps_quickly.languages.base import LanguageReader, UnreadableCodeError
 from find_gaps_quickly.models import SkippedPath
-from find_gaps_quickly.scanner import scan
+from find_gaps_quickly.scanner import check_folder, scan
 from find_gaps_quickly.storage import CodeMap, MapError
 
 
@@ -21,6 +22,44 @@ class UpdateReport:
     analysed: int
     unchanged: int
     removed: int
+
+
+def default_map_path(root: Path) -> Path:
+    """Where the map of `root` is saved, outside the repository itself.
+
+    The short code at the end keeps two folders with the same name apart.
+    """
+    root = root.resolve()
+    code = hashlib.sha256(str(root).encode(errors="surrogateescape")).hexdigest()[:8]
+    name = f"{root.name or 'root'}-{code}.db"
+    return Path.home() / ".find-gaps-quickly" / "maps" / name
+
+
+def open_map_to_update(root: Path, map_path: Path) -> CodeMap:
+    """Open or create a map, but never inside the repository we only read."""
+    root = check_folder(root)
+    if map_path.resolve().is_relative_to(root):
+        raise MapError(
+            f"The map cannot be saved inside the folder being scanned: {map_path}\n"
+            "Choose a place outside it with --map."
+        )
+    return CodeMap(map_path)
+
+
+def open_map_to_read(root: Path, map_path: Path) -> CodeMap:
+    """Open the map that an earlier scan of `root` saved."""
+    root = root.resolve()
+    scan_first = f'Run this first: find-gaps-quickly scan "{root}"'
+    if not map_path.is_file():
+        raise MapError(f"There is no map of {root} yet.\n{scan_first}")
+    code_map = CodeMap(map_path)
+    saved_root = code_map.about("root")
+    if saved_root == str(root):
+        return code_map
+    code_map.close()
+    if saved_root is None:
+        raise MapError(f"The map {map_path} is empty.\n{scan_first}")
+    raise MapError(f"{map_path} is the map of another folder: {saved_root}")
 
 
 def update_map(root: Path, code_map: CodeMap) -> UpdateReport:
@@ -38,6 +77,8 @@ def update_map(root: Path, code_map: CodeMap) -> UpdateReport:
                 f"{code_map.path} is the map of another folder: {saved_root}"
             )
         code_map.set_about("root", str(root))
+        now = datetime.now().astimezone()
+        code_map.set_about("scanned_at", now.strftime("%Y-%m-%d %H:%M"))
 
         saved = code_map.fingerprints()
         for file in found.files:

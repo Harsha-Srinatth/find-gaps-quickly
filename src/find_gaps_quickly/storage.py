@@ -106,6 +106,9 @@ class CodeMap:
         return self
 
     def __exit__(self, *_: object) -> None:
+        self.close()
+
+    def close(self) -> None:
         self._db.close()
 
     def _prepare(self) -> None:

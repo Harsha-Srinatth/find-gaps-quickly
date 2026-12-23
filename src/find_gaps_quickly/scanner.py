@@ -41,17 +41,22 @@ class ScanResult:
     skipped: tuple[SkippedPath, ...]
 
 
-def scan(root: Path) -> ScanResult:
-    """List the code files under `root`, and everything left out on purpose.
-
-    Files in languages we do not support yet are not listed as skipped.
-    """
+def check_folder(root: Path) -> Path:
+    """Return the full path of a folder, or explain why it cannot be scanned."""
     root = root.resolve()
     if not root.exists():
         raise FileNotFoundError(f"This folder does not exist: {root}")
     if not root.is_dir():
         raise NotADirectoryError(f"This is a file, not a folder: {root}")
+    return root
 
+
+def scan(root: Path) -> ScanResult:
+    """List the code files under `root`, and everything left out on purpose.
+
+    Files in languages we do not support yet are not listed as skipped.
+    """
+    root = check_folder(root)
     files: list[SourceFile] = []
     skipped: list[SkippedPath] = []
 

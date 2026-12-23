@@ -204,6 +204,8 @@ Decided on 23 December 2026.
   - Check formatting: `uv run ruff format --check .` (fix it with `uv run ruff format .`)
 - The GitHub repo is public. Never commit anything private.
 
+**How the map works:** `find-gaps-quickly scan <folder>` saves the map in `.find-gaps-quickly` in the home folder, never inside the scanned project. Increase a reader's `version` when it finds different facts, and `SCHEMA_VERSION` when the tables change.
+
 **Plan:** the phases and folder structure are in `docs/plan.md`. Work on one phase at a time and update its status there.
 
 ## Not decided yet
