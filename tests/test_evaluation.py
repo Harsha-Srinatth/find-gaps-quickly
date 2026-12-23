@@ -226,7 +226,7 @@ def test_questions_with_mistakes_are_refused(questions, changes):
 
 
 def test_command_reports_a_missing_file(tmp_path, capsys):
-    assert main([str(tmp_path / "missing.json")]) == 1
+    assert main(["prepare", str(tmp_path / "missing.json")]) == 1
     assert "Error: Cannot read" in capsys.readouterr().err
 
 

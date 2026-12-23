@@ -1,6 +1,9 @@
-"""Gets everything the accuracy test needs. Only for developers of this tool.
+"""Runs the accuracy test. Only for developers of this tool.
 
-Run: uv run python -m find_gaps_quickly.evaluation benchmarks/inventree.json
+Get the answers and old code:
+    uv run python -m find_gaps_quickly.evaluation prepare benchmarks/inventree.json
+Score a file of predictions:
+    uv run python -m find_gaps_quickly.evaluation score benchmarks/inventree.json FILE
 """
 
 import argparse
@@ -10,12 +13,15 @@ from pathlib import Path
 
 from find_gaps_quickly.evaluation.features import (
     BenchmarkError,
+    Group,
     answers_path,
     load_answers,
     load_questions,
     save_answers,
 )
 from find_gaps_quickly.evaluation.history import History
+from find_gaps_quickly.evaluation.score_report import score_report
+from find_gaps_quickly.evaluation.scoring import load_predictions
 
 
 def prepare(questions_path: Path, folder: Path, address: str | None = None) -> str:
@@ -47,21 +53,55 @@ def prepare(questions_path: Path, folder: Path, address: str | None = None) -> s
     )
 
 
+def score_file(questions_path: Path, predictions_path: Path, group: Group) -> str:
+    """Score a file of predictions. Practice questions also get details."""
+    tool, predictions = load_predictions(predictions_path)
+    return score_report(
+        tool,
+        group,
+        load_questions(questions_path).questions,
+        load_answers(answers_path(questions_path)),
+        predictions,
+    )
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m find_gaps_quickly.evaluation",
-        description="Get the answers and old code for the accuracy test.",
+        description="Measure how well a tool predicts which files a feature changes.",
     )
-    parser.add_argument("questions", type=Path, help="the file with the questions")
-    parser.add_argument(
+    commands = parser.add_subparsers(title="commands", metavar="", required=True)
+
+    get = commands.add_parser("prepare", help="get the answers and the old code")
+    get.add_argument("questions", type=Path, help="the file with the questions")
+    get.add_argument(
         "--folder",
         type=Path,
         default=Path.home() / ".find-gaps-quickly" / "benchmarks",
         help="where to save the old code (default: in your home folder)",
     )
+    get.set_defaults(run=lambda options: prepare(options.questions, options.folder))
+
+    mark = commands.add_parser("score", help="score a file of predictions")
+    mark.add_argument("questions", type=Path, help="the file with the questions")
+    mark.add_argument("predictions", type=Path, help="the file with the predictions")
+    mark.add_argument(
+        "--final",
+        dest="group",
+        action="store_const",
+        const=Group.FINAL,
+        default=Group.PRACTICE,
+        help="score the final questions. Do not use this while improving a tool",
+    )
+    mark.set_defaults(
+        run=lambda options: score_file(
+            options.questions, options.predictions, options.group
+        )
+    )
+
     options = parser.parse_args(argv)
     try:
-        print(prepare(options.questions, options.folder))
+        print(options.run(options))
     except (BenchmarkError, OSError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1

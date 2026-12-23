@@ -38,7 +38,9 @@ find-gaps-quickly/
 │   └── evaluation/            phase 9   the accuracy test
 │       ├── features.py                  questions and answers
 │       ├── history.py                   gets old code and answers from Git
-│       └── __main__.py                  the command that prepares it all
+│       ├── scoring.py         phase 10  calculates the scores
+│       ├── score_report.py    phase 10  turns scores into text
+│       └── __main__.py                  the commands: prepare and score
 ├── benchmarks/                phase 9   questions and answers, in two files
 └── tests/
     └── sample_repo/           phase 4   tiny fake project
@@ -62,8 +64,8 @@ These phases answer the main question: can this tool predict which files a new f
 | # | Phase | What we add | Done when | Uses AI | Status |
 |---|---|---|---|---|---|
 | 9 | Test questions | One open-source repo, and 20 real features already added to it | Each has a description, the code from before, and the files that changed | No | Done |
-| 10 | Scoring | Recall, precision, time and cost | Scores match examples worked out by hand | No | Next |
-| 11 | Keyword search | Ranks files by matching words, using SQLite's built-in search | We have a first real score | No | |
+| 10 | Scoring | Recall, precision, time and cost | Scores match examples worked out by hand | No | Done |
+| 11 | Keyword search | Ranks files by matching words, using SQLite's built-in search | We have a first real score | No | Next |
 | 12 | Follow the links | Adds files connected to the best matches | We know if it raises the score, and drop it if not | No | |
 | 13 | AI adapter | `ask_model()` using a Claude plan | It returns valid answers and handles errors and limits | A little | |
 | 14 | AI ranking | AI picks from the search results and explains why | Every file it names really exists | Yes | |
@@ -95,7 +97,37 @@ The repository is [InvenTree](https://github.com/inventree/InvenTree) (MIT licen
 Prepare the test (uses about 2.5 GB of disk space in your home folder):
 
 ```
-uv run python -m find_gaps_quickly.evaluation benchmarks/inventree.json
+uv run python -m find_gaps_quickly.evaluation prepare benchmarks/inventree.json
+```
+
+## The scores (phase 10)
+
+- **Recall:** how many of the files that really changed were found.
+- **Precision:** how many of the predicted files were right.
+
+The same rules apply to every tool:
+
+- Each feature counts equally in the average.
+- Predicting nothing scores 0 for both.
+- Predicted tests, files that are not Python, and new files the feature really added are ignored.
+- Scores are also shown without files that at least half of the features changed. Naming only `api_version.py` already gives 70% precision on the practice questions.
+- Time and cost say "not measured" when they are unknown, never 0.
+
+Score a file of predictions:
+
+```
+uv run python -m find_gaps_quickly.evaluation score benchmarks/inventree.json predictions.json
+```
+
+`--final` scores the final questions and shows only totals. Do not use it while improving the tool. The predictions file looks like this, where `seconds` and `cost_usd` may be left out:
+
+```json
+{
+  "tool": "keyword search",
+  "predictions": [
+    {"pull_request": 13509, "files": ["src/a.py"], "seconds": 1.2, "cost_usd": 0}
+  ]
+}
 ```
 
 ## If the tool does not beat Claude Code

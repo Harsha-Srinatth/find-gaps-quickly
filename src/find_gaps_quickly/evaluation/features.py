@@ -80,7 +80,7 @@ def answers_path(questions_path: Path) -> Path:
 
 def load_questions(path: Path) -> Benchmark:
     """Read the questions, and refuse a file with mistakes in it."""
-    data = _read_json(path)
+    data = read_json(path)
     try:
         questions = tuple(
             Question(
@@ -108,7 +108,7 @@ def load_questions(path: Path) -> Benchmark:
 
 def load_answers(path: Path) -> dict[int, Answer]:
     """Read the answers, by pull request number."""
-    data = _read_json(path)
+    data = read_json(path)
     try:
         answers = [
             Answer(
@@ -145,7 +145,8 @@ def save_answers(path: Path, answers: list[Answer]) -> None:
     path.write_text(text, encoding="utf-8", newline="\n")
 
 
-def _read_json(path: Path) -> dict:
+def read_json(path: Path) -> dict:
+    """Read a JSON file, with a clear message if that is not possible."""
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
