@@ -1,7 +1,6 @@
 """Checks that the scanner finds the right files and explains what it skips."""
 
 import os
-import shutil
 import sys
 from pathlib import Path
 
@@ -9,23 +8,7 @@ import pytest
 
 from find_gaps_quickly.scanner import scan
 
-SAMPLE_REPO = Path(__file__).parent / "sample_repo"
 SAMPLE_FILES = ["app.py", "shop/__init__.py", "shop/cart.py", "shop/payments.py"]
-
-
-@pytest.fixture
-def repo(tmp_path):
-    """A temporary copy of the sample repo that a test can change safely."""
-    return shutil.copytree(
-        SAMPLE_REPO,
-        tmp_path / "repo",
-        ignore=shutil.ignore_patterns("__pycache__"),
-    )
-
-
-def write(path, text=""):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
 
 
 def link_folder(link, target):
@@ -54,7 +37,7 @@ def test_finds_exactly_the_python_files(repo):
     assert result.skipped == ()
 
 
-def test_results_are_in_alphabetical_order(repo):
+def test_results_are_in_alphabetical_order(repo, write):
     write(repo / "a.py")
     write(repo / "shop/__pycache__/x.py")
     write(repo / "node_modules/x.py")
@@ -68,7 +51,7 @@ def test_results_are_in_alphabetical_order(repo):
     ]
 
 
-def test_extension_can_be_upper_case(repo):
+def test_extension_can_be_upper_case(repo, write):
     write(repo / "OLD.PY")
 
     assert "OLD.PY" in found(scan(repo))
@@ -84,7 +67,9 @@ def test_extension_can_be_upper_case(repo):
         ("dist/cart.py", "dist", "build output"),
     ],
 )
-def test_skips_folders_that_are_not_project_code(repo, file, skipped_folder, reason):
+def test_skips_folders_that_are_not_project_code(
+    repo, write, file, skipped_folder, reason
+):
     write(repo / file)
 
     result = scan(repo)
@@ -95,7 +80,7 @@ def test_skips_folders_that_are_not_project_code(repo, file, skipped_folder, rea
 
 @pytest.mark.parametrize("marker", ["pyvenv.cfg", "conda-meta/history"])
 @pytest.mark.parametrize("name", [".venv", "my-python"])
-def test_skips_virtual_environments_with_any_name(repo, name, marker):
+def test_skips_virtual_environments_with_any_name(repo, write, name, marker):
     write(repo / name / marker)
     write(repo / name / "Lib" / "library.py")
 
@@ -105,7 +90,7 @@ def test_skips_virtual_environments_with_any_name(repo, name, marker):
     assert reasons(result) == {name: "virtual environment"}
 
 
-def test_keeps_a_real_package_called_build(repo):
+def test_keeps_a_real_package_called_build(repo, write):
     write(repo / "src/build/__init__.py")
     write(repo / "src/build/run.py")
 
@@ -115,7 +100,7 @@ def test_keeps_a_real_package_called_build(repo):
     assert result.skipped == ()
 
 
-def test_does_not_follow_folder_links(repo, tmp_path):
+def test_does_not_follow_folder_links(repo, write, tmp_path):
     write(tmp_path / "private" / "secret.py")
     link_folder(repo / "shortcut", tmp_path / "private")
     link_folder(repo / "shop" / "loop", repo)
@@ -129,7 +114,7 @@ def test_does_not_follow_folder_links(repo, tmp_path):
     }
 
 
-def test_does_not_follow_file_links(repo, tmp_path):
+def test_does_not_follow_file_links(repo, write, tmp_path):
     write(tmp_path / "secret.py")
     try:
         (repo / "shortcut.py").symlink_to(tmp_path / "secret.py")
@@ -142,14 +127,18 @@ def test_does_not_follow_file_links(repo, tmp_path):
     assert reasons(result) == {"shortcut.py": "link to another file"}
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="Windows forbids this file name")
-def test_reports_a_file_name_it_cannot_store(repo):
-    write(repo / "odd\\name.py")
+@pytest.mark.skipif(sys.platform != "linux", reason="only Linux allows these names")
+@pytest.mark.parametrize(
+    ("name", "shown"),
+    [(b"odd\\name.py", "odd\\name.py"), (b"odd\xff.py", "odd\\udcff.py")],
+)
+def test_reports_a_file_name_it_cannot_store(repo, write, name, shown):
+    write(repo / os.fsdecode(name))
 
     result = scan(repo)
 
     assert found(result) == SAMPLE_FILES
-    assert reasons(result) == {"odd\\name.py": "file name we cannot store safely"}
+    assert reasons(result) == {shown: "file name we cannot store safely"}
 
 
 def make_unreadable(monkeypatch, blocked):

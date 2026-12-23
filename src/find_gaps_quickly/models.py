@@ -75,6 +75,14 @@ class Import:
     certainty: Certainty
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SkippedPath:
+    """A file or folder that was left out, and why."""
+
+    path: str
+    reason: str
+
+
 def _check_repo_path(path: str) -> None:
     """Allow only one spelling of each path, and only inside the repository.
 
@@ -88,8 +96,18 @@ def _check_repo_path(path: str) -> None:
         or "\\" in path
         or posix.is_absolute()
         or PureWindowsPath(path).is_absolute()
+        or not _is_storable_text(path)
     ):
         raise ValueError(
             f"Expected a path inside the repository, like 'shop/cart.py', "
             f"but got {path!r}"
         )
+
+
+def _is_storable_text(path: str) -> bool:
+    """Linux allows file names that are not valid text. We cannot save those."""
+    try:
+        path.encode()
+    except UnicodeEncodeError:
+        return False
+    return True

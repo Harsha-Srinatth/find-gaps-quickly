@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from find_gaps_quickly.languages import LANGUAGE_BY_EXTENSION
-from find_gaps_quickly.models import SourceFile
+from find_gaps_quickly.models import SkippedPath, SourceFile
 
 # Folders that never hold the project's own code.
 TOOL_FOLDERS = frozenset(
@@ -31,14 +31,6 @@ TOOL_FOLDERS = frozenset(
 
 # Usually generated copies, but some projects use these names for real code.
 BUILD_FOLDERS = frozenset({"build", "dist"})
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class SkippedPath:
-    """A file or folder the scanner left out, and why."""
-
-    path: str
-    reason: str
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -65,7 +57,9 @@ def scan(root: Path) -> ScanResult:
 
     def skip(path: Path, reason: str) -> None:
         relative = path.relative_to(root).as_posix()
-        skipped.append(SkippedPath(path=relative, reason=reason))
+        # Show unusual characters as codes, so any name can be saved and printed.
+        readable = relative.encode(errors="backslashreplace").decode()
+        skipped.append(SkippedPath(path=readable, reason=reason))
 
     def on_error(error: OSError) -> None:
         folder = Path(error.filename)

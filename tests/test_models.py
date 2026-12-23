@@ -67,6 +67,7 @@ def test_equal_facts_count_once():
         "shop/../../secret.py",
         "/home/me/cart.py",
         "C:/code/cart.py",
+        "not-text-\udcff.py",
     ],
 )
 def test_paths_must_be_inside_the_repository(bad_path):

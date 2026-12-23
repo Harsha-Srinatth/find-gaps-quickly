@@ -1,0 +1,125 @@
+"""Checks that the map follows the repository and only repeats needed work."""
+
+import pytest
+
+from find_gaps_quickly.engine import UpdateReport, update_map
+from find_gaps_quickly.languages.python import PythonReader
+from find_gaps_quickly.storage import CodeMap, MapError
+
+
+@pytest.fixture
+def code_map(tmp_path):
+    with CodeMap(tmp_path / "map.db") as opened:
+        yield opened
+
+
+def report(analysed=0, unchanged=0, removed=0):
+    return UpdateReport(analysed=analysed, unchanged=unchanged, removed=removed)
+
+
+def names(code_map):
+    return {symbol.name for symbol in code_map.symbols()}
+
+
+def test_first_update_analyses_everything(repo, code_map):
+    assert update_map(repo, code_map) == report(analysed=4)
+    assert names(code_map) == {
+        "main",
+        "Cart",
+        "Cart.__init__",
+        "Cart.add",
+        "Cart.total",
+        "pay",
+    }
+
+
+def test_second_update_analyses_nothing(repo, code_map, monkeypatch):
+    update_map(repo, code_map)
+    before = (code_map.symbols(), code_map.imports())
+
+    def must_not_run(*_):
+        raise AssertionError("an unchanged file was analysed again")
+
+    monkeypatch.setattr(PythonReader, "read", must_not_run)
+
+    assert update_map(repo, code_map) == report(unchanged=4)
+    assert (code_map.symbols(), code_map.imports()) == before
+
+
+def test_only_the_changed_file_is_analysed(repo, code_map, write):
+    update_map(repo, code_map)
+    write(repo / "shop/payments.py", "def refund(): ...")
+
+    assert update_map(repo, code_map) == report(analysed=1, unchanged=3)
+    assert "refund" in names(code_map)
+    assert "pay" not in names(code_map)
+
+
+def test_new_deleted_and_renamed_files(repo, code_map, write):
+    update_map(repo, code_map)
+    write(repo / "new.py", "def new(): ...")
+    (repo / "app.py").unlink()
+    (repo / "shop/cart.py").rename(repo / "shop/basket.py")
+
+    assert update_map(repo, code_map) == report(analysed=2, unchanged=2, removed=2)
+    assert [file.path for file in code_map.files()] == [
+        "new.py",
+        "shop/__init__.py",
+        "shop/basket.py",
+        "shop/payments.py",
+    ]
+
+
+def test_a_better_reader_analyses_everything_again(repo, code_map, monkeypatch):
+    update_map(repo, code_map)
+    monkeypatch.setattr(PythonReader, "version", PythonReader.version + 1)
+
+    assert update_map(repo, code_map) == report(analysed=4)
+
+
+def test_a_file_that_becomes_unreadable_is_removed_and_reported(repo, code_map):
+    update_map(repo, code_map)
+    (repo / "app.py").write_bytes(b"\xff\xfe\x00")
+
+    assert update_map(repo, code_map) == report(unchanged=3, removed=1)
+    assert "main" not in names(code_map)
+    [skipped] = code_map.skipped()
+    assert skipped.path == "app.py"
+    assert "not readable as text" in skipped.reason
+
+
+def test_a_file_that_cannot_be_opened_is_reported(repo, code_map, monkeypatch):
+    blocked = repo.resolve() / "app.py"
+    real_read = type(blocked).read_bytes
+
+    def read_bytes(path):
+        if path == blocked:
+            raise PermissionError(13, "Permission denied", str(path))
+        return real_read(path)
+
+    monkeypatch.setattr(type(blocked), "read_bytes", read_bytes)
+
+    assert update_map(repo, code_map) == report(analysed=3)
+    [skipped] = code_map.skipped()
+    assert (skipped.path, skipped.reason) == (
+        "app.py",
+        "cannot be opened: Permission denied",
+    )
+
+
+def test_syntax_errors_are_listed(repo, code_map, write):
+    write(repo / "broken.py", "def broken(:")
+
+    update_map(repo, code_map)
+
+    assert code_map.files_with_syntax_errors() == ["broken.py"]
+
+
+def test_a_map_belongs_to_one_folder(repo, code_map, tmp_path, write):
+    write(tmp_path / "other/app.py")
+    update_map(repo, code_map)
+
+    with pytest.raises(MapError, match="another folder"):
+        update_map(tmp_path / "other", code_map)
+
+    assert len(code_map.files()) == 4
