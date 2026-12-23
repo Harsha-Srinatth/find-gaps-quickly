@@ -34,11 +34,16 @@ find-gaps-quickly/
 │   │   └── python_links.py    phase 7   connects imports to files
 │   ├── storage.py             phase 6   only file that uses SQLite
 │   ├── engine.py              phase 6   runs the steps in order
-│   └── report.py              phase 8   turns the map into text
+│   ├── report.py              phase 8   turns the map into text
+│   └── evaluation/            phase 9   the accuracy test
+│       ├── features.py                  questions and answers
+│       ├── history.py                   gets old code and answers from Git
+│       └── __main__.py                  the command that prepares it all
+├── benchmarks/                phase 9   questions and answers, in two files
 └── tests/
     └── sample_repo/           phase 4   tiny fake project
 
-Later: search/, ai/, evaluation/, mcp/, web/
+Later: search/, ai/, mcp/, web/
 ```
 
 ## Rules that keep it easy to grow
@@ -56,8 +61,8 @@ These phases answer the main question: can this tool predict which files a new f
 
 | # | Phase | What we add | Done when | Uses AI | Status |
 |---|---|---|---|---|---|
-| 9 | Test questions | One open-source repo, and 20 real features already added to it | Each has a description, the code from before, and the files that changed | No | Next |
-| 10 | Scoring | Recall, precision, time and cost | Scores match examples worked out by hand | No | |
+| 9 | Test questions | One open-source repo, and 20 real features already added to it | Each has a description, the code from before, and the files that changed | No | Done |
+| 10 | Scoring | Recall, precision, time and cost | Scores match examples worked out by hand | No | Next |
 | 11 | Keyword search | Ranks files by matching words, using SQLite's built-in search | We have a first real score | No | |
 | 12 | Follow the links | Adds files connected to the best matches | We know if it raises the score, and drop it if not | No | |
 | 13 | AI adapter | `ask_model()` using a Claude plan | It returns valid answers and handles errors and limits | A little | |
@@ -75,6 +80,23 @@ New code goes in `evaluation/`, `search/` and `ai/`.
 - Count new files separately, because the tool cannot find a file that does not exist yet.
 - AI models may remember famous projects ([study](https://arxiv.org/html/2506.12286v3)), so prefer recent features.
 - 20 features show a direction, not proof. The final published test needs more features and the API.
+
+## The test questions (phase 9)
+
+The repository is [InvenTree](https://github.com/inventree/InvenTree) (MIT licence). It was chosen because it is an active product, not a library, and has many recent features that changed several files.
+
+- The questions were committed before the answers were looked up. A few pull request texts named files themselves, but the questions do not repeat them.
+- The split into practice and final follows a fixed rule, written in `benchmarks/inventree.json`.
+- A file to find is a Python file that existed before the feature and is not a test. Other files, such as the TypeScript website, are recorded but not scored.
+- `api_version.py` changed in 14 of the 20 features, because the project raises a version number there. It is easy to guess, so report the score with and without it.
+- Some features also include small unrelated changes, so a perfect score is not realistic.
+- Do not read the final answers while improving the tool.
+
+Prepare the test (uses about 2.5 GB of disk space in your home folder):
+
+```
+uv run python -m find_gaps_quickly.evaluation benchmarks/inventree.json
+```
 
 ## If the tool does not beat Claude Code
 

@@ -1,0 +1,483 @@
+{
+  "about": "Made by a script from Git history. Do not edit by hand, and do not show this file to a tool that is being tested.",
+  "answers": [
+    {
+      "pull_request": 13509,
+      "commit_before": "661af73eddb80ca160882703b4113c68229f366c",
+      "commit": "fd7d7117dbd13fd68ce0abf5826d210c49a80870",
+      "changed": [
+        "CHANGELOG.md",
+        "docs/docs/manufacturing/allocate.md",
+        "docs/docs/manufacturing/output.md",
+        "src/backend/InvenTree/InvenTree/api_version.py",
+        "src/backend/InvenTree/build/api.py",
+        "src/backend/InvenTree/build/models.py",
+        "src/backend/InvenTree/build/serializers.py",
+        "src/backend/InvenTree/build/tasks.py",
+        "src/backend/InvenTree/build/test_api.py",
+        "src/backend/InvenTree/part/models.py",
+        "src/backend/InvenTree/part/test_bom_item.py",
+        "src/frontend/src/forms/BuildForms.tsx",
+        "src/frontend/tests/pages/pui_build.spec.ts"
+      ],
+      "added": []
+    },
+    {
+      "pull_request": 13199,
+      "commit_before": "81bf2ea2121189266c78c3e23c7b82b9e25298ae",
+      "commit": "5a2eaa691aefa026e1d7ae4e303d4393c76cbafe",
+      "changed": [
+        "CHANGELOG.md",
+        "docs/docs/plugins/mixins/ui.md",
+        "src/backend/InvenTree/plugin/base/ui/mixins.py",
+        "src/backend/InvenTree/plugin/base/ui/tests.py",
+        "src/backend/InvenTree/plugin/samples/integration/user_interface_sample.py",
+        "src/frontend/lib/types/Tables.tsx",
+        "src/frontend/src/components/plugins/PluginUIFeature.tsx",
+        "src/frontend/src/components/plugins/PluginUIFeatureTypes.ts",
+        "src/frontend/src/components/tables/InvenTreeTableHeader.tsx",
+        "src/frontend/src/hooks/UsePluginUIFeature.tsx",
+        "src/frontend/tests/pui_plugins.spec.ts"
+      ],
+      "added": [
+        "docs/docs/assets/images/plugin/table_actions.png",
+        "src/backend/InvenTree/plugin/samples/static/plugins/sampleui/sample_table_action.js"
+      ]
+    },
+    {
+      "pull_request": 13339,
+      "commit_before": "6c5cb2910a0a2dc9955a45b2e6064e23e3fe408f",
+      "commit": "f73208a402706e950eeeaea5acedc92df7616f07",
+      "changed": [
+        "CHANGELOG.md",
+        "docs/docs/stock/index.md",
+        "src/backend/InvenTree/InvenTree/api_version.py",
+        "src/backend/InvenTree/common/filters.py",
+        "src/backend/InvenTree/stock/api.py",
+        "src/backend/InvenTree/stock/models.py",
+        "src/backend/InvenTree/stock/serializers.py",
+        "src/backend/InvenTree/stock/test_api.py",
+        "src/frontend/lib/enums/ModelInformation.tsx",
+        "src/frontend/src/components/previews/ModelPreviewShim.ts",
+        "src/frontend/src/forms/StockForms.tsx",
+        "src/frontend/src/pages/stock/StockLocationDetailsPanel.tsx",
+        "src/frontend/src/router.tsx",
+        "src/frontend/src/tables/general/ParameterTable.tsx",
+        "src/frontend/src/tables/stock/LocationTypesTable.tsx",
+        "src/frontend/tests/pages/pui_stock.spec.ts"
+      ],
+      "added": [
+        "src/frontend/src/components/previews/models/StockLocationTypePreview.tsx",
+        "src/frontend/src/pages/stock/LocationTypeDetail.tsx",
+        "src/frontend/src/pages/stock/LocationTypeDetailsPanel.tsx"
+      ]
+    },
+    {
+      "pull_request": 13169,
+      "commit_before": "be9639266df49bf56b8e718c0b3d58f61cd5c0bc",
+      "commit": "a8a867400dc8cba936c1435ff5814245b3b33f90",
+      "changed": [
+        ".github/workflows/qc_checks.yaml",
+        "docs/docs/api/index.md",
+        "docs/docs/settings/error_codes.md",
+        "docs/docs/start/config.md",
+        "src/backend/InvenTree/InvenTree/api.py",
+        "src/backend/InvenTree/InvenTree/api_version.py",
+        "src/backend/InvenTree/InvenTree/settings.py",
+        "src/backend/InvenTree/InvenTree/test_api.py",
+        "src/backend/InvenTree/audit/tests.py",
+        "src/backend/InvenTree/order/api.py",
+        "src/backend/InvenTree/order/test_api.py",
+        "src/backend/InvenTree/users/authentication.py",
+        "src/frontend/playwright.config.ts",
+        "src/frontend/src/components/nav/Alerts.tsx",
+        "src/frontend/src/states/states.tsx"
+      ],
+      "added": []
+    },
+    {
+      "pull_request": 13166,
+      "commit_before": "d5d0bfabc42478dfad1416d3f2e23bfe3d0b6a8f",
+      "commit": "d01645c5fb1cb56fee447793a2a306f428429d11",
+      "changed": [
+        "CHANGELOG.md",
+        "src/backend/InvenTree/InvenTree/api_version.py",
+        "src/backend/InvenTree/stock/api.py",
+        "src/backend/InvenTree/stock/models.py",
+        "src/backend/InvenTree/stock/serializers.py",
+        "src/backend/InvenTree/stock/test_api.py",
+        "src/backend/InvenTree/stock/tests.py",
+        "src/frontend/src/forms/StockForms.tsx",
+        "src/frontend/src/pages/stock/StockLocationDetailsPanel.tsx",
+        "src/frontend/src/tables/stock/StockItemTable.tsx",
+        "src/frontend/src/tables/stock/StockLocationTable.tsx"
+      ],
+      "added": [
+        "src/backend/InvenTree/stock/migrations/0131_stocklocation_exclude_from_stock.py"
+      ]
+    },
+    {
+      "pull_request": 13141,
+      "commit_before": "daa1c304f444e02e16b3e9857a1de25b3d114dc2",
+      "commit": "df7f9521d736a29e91422565b97b67d530c253b2",
+      "changed": [
+        "CHANGELOG.md",
+        "src/backend/InvenTree/InvenTree/api_version.py",
+        "src/backend/InvenTree/InvenTree/test_api.py",
+        "src/backend/InvenTree/users/api.py",
+        "src/backend/InvenTree/users/models.py",
+        "src/backend/InvenTree/users/serializers.py",
+        "src/backend/InvenTree/users/tasks.py",
+        "src/backend/InvenTree/users/test_api.py",
+        "src/frontend/src/tables/settings/ApiTokenTable.tsx"
+      ],
+      "added": [
+        "src/backend/InvenTree/templates/email/api_token_issued.html"
+      ]
+    },
+    {
+      "pull_request": 13030,
+      "commit_before": "d11b74fd857a6ebf47658b707605a64a10be764f",
+      "commit": "5bd0036ee133b3085ee8f84faaa186ce73332f86",
+      "changed": [
+        "docs/docs/settings/global.md",
+        "src/backend/InvenTree/InvenTree/api.py",
+        "src/backend/InvenTree/InvenTree/api_version.py",
+        "src/backend/InvenTree/InvenTree/test_api.py",
+        "src/backend/InvenTree/common/setting/system.py",
+        "src/frontend/src/pages/Index/Settings/SystemSettings.tsx"
+      ],
+      "added": [
+        "src/backend/InvenTree/InvenTree/proof.py"
+      ]
+    },
+    {
+      "pull_request": 9768,
+      "commit_before": "839cd571f4405410d3a8bcc98387cbd01ef94845",
+      "commit": "96d1d20b73080df4457b1ed3e7a697231256ca3f",
+      "changed": [
+        "CHANGELOG.md",
+        "docs/docs/purchasing/purchase_order.md",
+        "src/backend/InvenTree/InvenTree/api_version.py",
+        "src/backend/InvenTree/company/models.py",
+        "src/backend/InvenTree/order/admin.py",
+        "src/backend/InvenTree/order/models.py",
+        "src/backend/InvenTree/order/serializers.py",
+        "src/backend/InvenTree/order/test_api.py",
+        "src/backend/InvenTree/order/tests.py",
+        "src/frontend/src/forms/PurchaseOrderForms.tsx",
+        "src/frontend/src/pages/purchasing/PurchaseOrderDetailsPanel.tsx"
+      ],
+      "added": [
+        "src/backend/InvenTree/order/migrations/0124_purchaseorder_delivery_address.py"
+      ]
+    },
+    {
+      "pull_request": 12978,
+      "commit_before": "9b8fdeb06d9ebf5c24ea7d3f8dcdda422979262f",
+      "commit": "2f139f94b4b684e45ff28eed7a3c5fc2cf875028",
+      "changed": [
+        "src/backend/InvenTree/InvenTree/api_version.py",
+        "src/backend/InvenTree/users/admin.py",
+        "src/backend/InvenTree/users/api.py",
+        "src/backend/InvenTree/users/models.py",
+        "src/backend/InvenTree/users/ruleset.py",
+        "src/backend/InvenTree/users/serializers.py",
+        "src/frontend/lib/enums/ApiEndpoints.tsx",
+        "src/frontend/lib/types/User.tsx",
+        "src/frontend/package.json",
+        "src/frontend/src/components/buttons/ScanButton.tsx",
+        "src/frontend/src/components/buttons/SpotlightButton.tsx",
+        "src/frontend/src/components/nav/Header.tsx",
+        "src/frontend/src/components/nav/Layout.tsx",
+        "src/frontend/src/components/nav/MainMenu.tsx",
+        "src/frontend/src/components/nav/NavHoverMenu.tsx",
+        "src/frontend/src/defaults/links.tsx",
+        "src/frontend/src/functions/icons.tsx",
+        "src/frontend/src/states/ServerApiState.tsx",
+        "src/frontend/src/states/UserState.tsx",
+        "src/frontend/tests/api.ts",
+        "src/frontend/tests/login.ts",
+        "src/frontend/yarn.lock"
+      ],
+      "added": [
+        "src/backend/InvenTree/users/migrations/0018_tippresult.py",
+        "src/backend/InvenTree/web/tips.py",
+        "src/frontend/src/components/nav/FirstUseTour.tsx"
+      ]
+    },
+    {
+      "pull_request": 12982,
+      "commit_before": "76a21b78991a774fd32269af1a4fe3c23bcec99e",
+      "commit": "7e89e93252d9941cf130b54fc9b095c8345874a0",
+      "changed": [
+        "src/backend/InvenTree/common/api.py",
+        "src/backend/InvenTree/common/migrations/0008_remove_inventreesetting_description_squashed_0039_emailthread_emailmessage.py",
+        "src/backend/InvenTree/common/models.py",
+        "src/backend/InvenTree/common/serializers.py",
+        "src/backend/InvenTree/machine/api.py"
+      ],
+      "added": [
+        "src/backend/InvenTree/common/migrations/0053_inventreesetting_touched_inventreesetting_updated_and_more.py",
+        "src/backend/InvenTree/machine/migrations/0003_machinesetting_touched_machinesetting_updated_and_more.py",
+        "src/backend/InvenTree/plugin/migrations/0012_pluginsetting_touched_pluginsetting_updated_and_more.py"
+      ]
+    },
+    {
+      "pull_request": 12900,
+      "commit_before": "ba848a83aa95bc897ddec9a2a64b270ab464819b",
+      "commit": "d33d77d67929c01181afe7e293ca7ca3d37c3597",
+      "changed": [
+        "CHANGELOG.md",
+        "docs/docs/plugins/mixins/ui.md",
+        "src/backend/InvenTree/plugin/base/ui/mixins.py",
+        "src/backend/InvenTree/plugin/base/ui/tests.py",
+        "src/backend/InvenTree/plugin/samples/integration/user_interface_sample.py",
+        "src/frontend/src/components/nav/Header.tsx",
+        "src/frontend/src/components/plugins/PluginUIFeature.tsx",
+        "src/frontend/src/components/plugins/PluginUIFeatureTypes.ts",
+        "src/frontend/src/router.tsx"
+      ],
+      "added": [
+        "src/backend/InvenTree/plugin/samples/static/plugins/sampleui/sample_route.js",
+        "src/frontend/src/components/plugins/PluginRoutes.tsx"
+      ]
+    },
+    {
+      "pull_request": 12850,
+      "commit_before": "eb1392fea9cd29e5b386187094764256ea1efd4a",
+      "commit": "dca516b318aa7cff30e9cf98d31ec50ce31d39d4",
+      "changed": [
+        "CHANGELOG.md",
+        "docs/docs/api/index.md",
+        "src/backend/InvenTree/InvenTree/api.py",
+        "src/backend/InvenTree/InvenTree/api_version.py",
+        "src/backend/InvenTree/InvenTree/helpers.py",
+        "src/backend/InvenTree/InvenTree/middleware.py",
+        "src/backend/InvenTree/users/api.py",
+        "src/backend/InvenTree/users/authentication.py",
+        "src/backend/InvenTree/users/models.py",
+        "src/backend/InvenTree/users/serializers.py",
+        "src/backend/InvenTree/users/test_api.py",
+        "src/backend/InvenTree/users/test_migrations.py",
+        "src/backend/InvenTree/users/tests.py",
+        "src/frontend/src/tables/settings/ApiTokenTable.tsx"
+      ],
+      "added": [
+        "src/backend/InvenTree/users/migrations/0017_apitoken_hmac_digest_apitoken_issued_by_and_more.py"
+      ]
+    },
+    {
+      "pull_request": 12842,
+      "commit_before": "1afe583ea5116be0fc39e075e7af223492de3c7b",
+      "commit": "63a434c6526e5edc0f314d44360baf2c3f25fdcc",
+      "changed": [
+        "docs/docs/manufacturing/build.md",
+        "docs/docs/purchasing/purchase_order.md",
+        "docs/docs/sales/sales_order.md",
+        "src/backend/InvenTree/InvenTree/api_version.py",
+        "src/backend/InvenTree/InvenTree/auth_overrides.py",
+        "src/backend/InvenTree/common/models.py",
+        "src/backend/InvenTree/common/serializers.py",
+        "src/backend/InvenTree/common/setting/system.py",
+        "src/backend/InvenTree/common/setting/tests.py",
+        "src/backend/InvenTree/common/setting/type.py",
+        "src/backend/InvenTree/common/tests.py",
+        "src/backend/InvenTree/report/helpers.py",
+        "src/backend/InvenTree/users/models.py",
+        "src/backend/InvenTree/users/serializers.py",
+        "src/backend/InvenTree/users/test_api.py",
+        "src/frontend/lib/enums/Roles.tsx",
+        "src/frontend/lib/types/Settings.tsx",
+        "src/frontend/lib/types/User.tsx",
+        "src/frontend/src/components/nav/NavigationDrawer.tsx",
+        "src/frontend/src/components/nav/SearchDrawer.tsx",
+        "src/frontend/src/components/settings/SettingItem.tsx",
+        "src/frontend/src/defaults/actions.tsx",
+        "src/frontend/src/defaults/links.tsx",
+        "src/frontend/src/pages/Index/Settings/SystemSettings.tsx",
+        "src/frontend/src/pages/build/BuildDetail.tsx",
+        "src/frontend/src/pages/build/BuildIndex.tsx",
+        "src/frontend/src/pages/company/CompanyDetail.tsx",
+        "src/frontend/src/pages/part/PartAllocationPanel.tsx",
+        "src/frontend/src/pages/part/PartDetail.tsx",
+        "src/frontend/src/pages/part/PartPricingPanel.tsx",
+        "src/frontend/src/pages/purchasing/PurchasingIndex.tsx",
+        "src/frontend/src/pages/sales/SalesIndex.tsx",
+        "src/frontend/src/pages/sales/SalesOrderDetail.tsx",
+        "src/frontend/src/pages/stock/LocationDetail.tsx",
+        "src/frontend/src/pages/stock/StockDetail.tsx",
+        "src/frontend/src/states/UserState.tsx",
+        "src/frontend/src/tables/part/PartBuildAllocationsTable.tsx",
+        "src/frontend/src/tables/part/PartSalesAllocationsTable.tsx",
+        "src/frontend/src/tables/sales/SalesOrderLineItemTable.tsx",
+        "src/frontend/src/tables/sales/SalesOrderShipmentTable.tsx"
+      ],
+      "added": []
+    },
+    {
+      "pull_request": 12731,
+      "commit_before": "fa44925b213bc30111a72058de30594ff509228e",
+      "commit": "0a4f095397d1cb77c37395943d51ca5439c3584e",
+      "changed": [
+        "docs/docs/api/index.md",
+        "docs/docs/settings/experimental.md",
+        "src/backend/InvenTree/InvenTree/api_version.py",
+        "src/backend/InvenTree/InvenTree/apps.py",
+        "src/backend/InvenTree/InvenTree/settings.py",
+        "src/backend/InvenTree/InvenTree/test_api.py",
+        "src/backend/InvenTree/common/api.py",
+        "src/backend/InvenTree/common/serializers.py",
+        "src/backend/InvenTree/plugin/builtin/integration/core_wellknown.py",
+        "src/backend/InvenTree/users/authentication.py",
+        "src/frontend/lib/enums/ApiEndpoints.tsx",
+        "src/frontend/src/pages/Index/Settings/AdminCenter/Index.tsx",
+        "src/frontend/src/pages/Index/Settings/AdminCenter/ScimManagementPanel.tsx"
+      ],
+      "added": [
+        "src/frontend/src/pages/Index/Settings/AdminCenter/IdentityManagementPanel.tsx"
+      ]
+    },
+    {
+      "pull_request": 12713,
+      "commit_before": "c821fa0f439af5c809238153d9310b3dfa207641",
+      "commit": "4066fa6e0a8ebb7e4fef582a4d9b2784f9dcd3b7",
+      "changed": [
+        ".github/CODEOWNERS",
+        "CHANGELOG.md",
+        "docs/docs/settings/admin.md",
+        "docs/mkdocs.yml",
+        "src/backend/InvenTree/InvenTree/api_version.py",
+        "src/backend/InvenTree/InvenTree/middleware.py",
+        "src/backend/InvenTree/InvenTree/settings.py",
+        "src/backend/InvenTree/InvenTree/urls.py",
+        "src/backend/InvenTree/common/api.py",
+        "src/backend/InvenTree/users/ruleset.py",
+        "src/backend/requirements-3.14.txt",
+        "src/backend/requirements-dev-3.14.txt",
+        "src/backend/requirements-dev.in",
+        "src/backend/requirements-dev.txt",
+        "src/backend/requirements.in",
+        "src/backend/requirements.txt",
+        "src/frontend/lib/enums/ApiEndpoints.tsx",
+        "src/frontend/src/pages/Index/Settings/AdminCenter/Index.tsx",
+        "tasks.py"
+      ],
+      "added": [
+        "docs/docs/settings/SCIM.md",
+        "src/backend/InvenTree/scim/__init__.py",
+        "src/backend/InvenTree/scim/admin_api.py",
+        "src/backend/InvenTree/scim/api.py",
+        "src/backend/InvenTree/scim/apps.py",
+        "src/backend/InvenTree/scim/authentication.py",
+        "src/backend/InvenTree/scim/migrations/0001_initial.py",
+        "src/backend/InvenTree/scim/migrations/__init__.py",
+        "src/backend/InvenTree/scim/models.py",
+        "src/backend/InvenTree/scim/permissions.py",
+        "src/backend/InvenTree/scim/resources.py",
+        "src/backend/InvenTree/scim/serializers.py",
+        "src/backend/InvenTree/scim/tests.py",
+        "src/backend/InvenTree/scim/views.py",
+        "src/frontend/src/pages/Index/Settings/AdminCenter/ScimManagementPanel.tsx"
+      ]
+    },
+    {
+      "pull_request": 12698,
+      "commit_before": "0ee2ee9ec28a119e8d11b74343116f6197c05824",
+      "commit": "5244b8a4f21436f699ea266eb5a7381f899409f0",
+      "changed": [
+        "docs/docs/plugins/develop.md",
+        "docs/mkdocs.yml",
+        "src/backend/InvenTree/InvenTree/middleware.py",
+        "src/backend/InvenTree/InvenTree/urls.py",
+        "src/backend/InvenTree/plugin/mixins/__init__.py",
+        "src/backend/InvenTree/plugin/plugin.py",
+        "src/backend/InvenTree/plugin/registry.py",
+        "src/backend/InvenTree/plugin/test_plugin.py",
+        "src/backend/InvenTree/plugin/urls.py"
+      ],
+      "added": [
+        "docs/docs/plugins/mixins/wellknown.md",
+        "src/backend/InvenTree/plugin/base/integration/WellKnownMixin.py",
+        "src/backend/InvenTree/plugin/builtin/integration/core_wellknown.py",
+        "src/backend/InvenTree/plugin/builtin/integration/test_core_wellknown.py"
+      ]
+    },
+    {
+      "pull_request": 12472,
+      "commit_before": "b5abf47115ac55dd74530220ee39746b972ebc81",
+      "commit": "e43390badbf6eb12e61075d3cbd47e6bbdc88060",
+      "changed": [
+        "CHANGELOG.md",
+        "docs/docs/purchasing/purchase_order.md",
+        "src/backend/InvenTree/common/setting/system.py",
+        "src/backend/InvenTree/order/api.py",
+        "src/backend/InvenTree/order/serializers.py",
+        "src/backend/InvenTree/order/test_api.py",
+        "src/frontend/src/components/wizards/OrderPartsWizard.tsx",
+        "src/frontend/src/forms/PurchaseOrderForms.tsx"
+      ],
+      "added": []
+    },
+    {
+      "pull_request": 12022,
+      "commit_before": "fa5591765903b26db7ebcceae5677e4b0aa7ed72",
+      "commit": "4cfefc18c156f995d2ea1a7005c9657ac39865c3",
+      "changed": [
+        "docs/docs/settings/global.md",
+        "src/backend/InvenTree/InvenTree/api_version.py",
+        "src/backend/InvenTree/common/setting/system.py",
+        "src/backend/InvenTree/stock/models.py",
+        "src/backend/InvenTree/stock/serializers.py",
+        "src/backend/InvenTree/stock/test_api.py",
+        "src/backend/InvenTree/stock/tests.py",
+        "src/frontend/src/forms/StockForms.tsx",
+        "src/frontend/src/pages/Index/Settings/SystemSettings.tsx"
+      ],
+      "added": []
+    },
+    {
+      "pull_request": 9570,
+      "commit_before": "65d15a59451858221ba13a035c476be48c2c8b3a",
+      "commit": "f27b9b5443af0a99f87066547c80fea3be652b0f",
+      "changed": [
+        "CHANGELOG.md",
+        "docs/docs/plugins/mixins/ui.md",
+        "src/backend/InvenTree/plugin/base/ui/mixins.py",
+        "src/backend/InvenTree/plugin/base/ui/tests.py",
+        "src/backend/InvenTree/plugin/samples/integration/user_interface_sample.py",
+        "src/frontend/src/components/buttons/PrimaryActionButton.tsx",
+        "src/frontend/src/components/nav/PageDetail.tsx",
+        "src/frontend/src/components/plugins/PluginUIFeature.tsx",
+        "src/frontend/src/components/plugins/PluginUIFeatureTypes.ts",
+        "src/frontend/tests/pages/pui_stock.spec.ts"
+      ],
+      "added": []
+    },
+    {
+      "pull_request": 11631,
+      "commit_before": "29027c1cf29f6216db9db42d42b26de58b3c5d25",
+      "commit": "bb2a72a6fbb8ea3098387b6cc4e1b38cff9b2ffa",
+      "changed": [
+        "CHANGELOG.md",
+        "docs/docs/manufacturing/bom.md",
+        "src/backend/InvenTree/InvenTree/api_version.py",
+        "src/backend/InvenTree/InvenTree/conversion.py",
+        "src/backend/InvenTree/part/fixtures/bom.yaml",
+        "src/backend/InvenTree/part/models.py",
+        "src/backend/InvenTree/part/serializers.py",
+        "src/backend/InvenTree/part/test_api.py",
+        "src/backend/InvenTree/part/test_bom_item.py",
+        "src/backend/InvenTree/plugin/samples/integration/test_validation_sample.py",
+        "src/frontend/src/forms/BomForms.tsx",
+        "src/frontend/tests/fixtures/bom_data.csv",
+        "src/frontend/tests/pages/pui_part.spec.ts",
+        "src/frontend/tests/pui_importing.spec.ts",
+        "src/frontend/tests/pui_settings.spec.ts"
+      ],
+      "added": [
+        "src/backend/InvenTree/part/migrations/0149_bomitem_raw_amount.py"
+      ]
+    }
+  ]
+}

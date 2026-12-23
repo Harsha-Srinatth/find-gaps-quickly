@@ -149,6 +149,7 @@ Checked in December 2026 with a limited search. Check again before relying on th
 | Eraser | Creates technical diagrams from text or code |
 | Kiro | Writes requirements and design before code |
 | Zalcro, InfraSketch | Turn an app idea into a system design |
+| [LocAgent](https://arxiv.org/html/2503.09089v1) | Research project. Uses a code map and AI to find the files to change |
 
 **What should make this project different:** it focuses on where AI fits in an existing product, shows the change before and after, and publishes its measured accuracy. I did not find a product focused on exactly this, but that does not prove none exists.
 
@@ -206,12 +207,13 @@ Decided on 23 December 2026.
 
 **How the map works:** `find-gaps-quickly scan <folder>` saves the map in `.find-gaps-quickly` in the home folder, never inside the scanned project. Increase a reader's `version` when it finds different facts, and `SCHEMA_VERSION` when the tables change.
 
+**Accuracy test:** uses 20 real features from InvenTree (MIT licence), chosen on 23 December 2026. Never read or print the answers of the `final` group while improving the tool. The rules are in `docs/plan.md`.
+
 **Plan:** the phases and folder structure are in `docs/plan.md`. Work on one phase at a time and update its status there.
 
 ## Not decided yet
 
 - Project name (`find-gaps-quickly` in `pyproject.toml` is only a working name)
-- First open-source repository to test on
 - Which AI model to use
 
 Ask me before assuming any of these. I am most comfortable with JavaScript, Python, React, Node.js, PostgreSQL, MongoDB, Redis and Docker.
