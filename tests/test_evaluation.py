@@ -265,8 +265,10 @@ def test_recognises_test_files(path, expected):
     assert is_test(path) is expected
 
 
-def test_inventree_has_ten_questions_in_each_group():
-    groups = [question.group for question in load_questions(QUESTIONS).questions]
+@pytest.mark.parametrize("name", ["inventree", "polar"])
+def test_each_project_has_ten_questions_in_each_group(name):
+    path = QUESTIONS.with_name(f"{name}.json")
+    groups = [question.group for question in load_questions(path).questions]
 
     assert groups.count(Group.PRACTICE) == groups.count(Group.FINAL) == 10
 

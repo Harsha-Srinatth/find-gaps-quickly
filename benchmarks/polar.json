@@ -1,0 +1,149 @@
+{
+  "about": "Real features that were added to Polar. The descriptions were written from the text of each pull request, with file names hidden, before looking at which files changed.",
+  "repository": "polarsource/polar",
+  "licence": "Apache-2.0",
+  "choice_rule": "Pull requests merged since 1 August 2026 with a title like a new feature, that changed 2 to 15 existing Python files. Sorted by the SHA-256 of 'polar-select-<pull request>'. The first 20 with a real description of something that a customer, merchant, API user or staff member would notice.",
+  "split_rule": "Sort by the SHA-256 of 'polar-<pull request>'. The first 10 are practice, the rest are final.",
+  "questions": [
+    {
+      "pull_request": 18464,
+      "merged_on": "2026-12-18",
+      "group": "final",
+      "title": "Pay an order with bank redirect methods",
+      "description": "On the page where a customer pays an open order, offer every payment method that the order allows, including methods that send the customer to their bank first. When they come back, a confirmation page should finish the payment."
+    },
+    {
+      "pull_request": 18340,
+      "merged_on": "2026-12-17",
+      "group": "final",
+      "title": "Show the external ID of products to customers",
+      "description": "In the customer portal, include the merchant's own ID for a product, both in the list of products and in the product of a subscription. The portal can then see which products are new versions of the same one."
+    },
+    {
+      "pull_request": 18022,
+      "merged_on": "2026-12-14",
+      "group": "practice",
+      "title": "Send usage events to the right customer by a metadata key",
+      "description": "Our staff can set a metadata key for an organization. When a usage event arrives with that key, and its value is the external ID of one of the organization's customers, the event should be stored for that customer. Otherwise it stays where it was sent."
+    },
+    {
+      "pull_request": 18089,
+      "merged_on": "2026-12-10",
+      "group": "practice",
+      "title": "Quick search for staff",
+      "description": "In the internal admin area, let staff press a keyboard shortcut to open a search box that finds orders, organizations, users and admin pages."
+    },
+    {
+      "pull_request": 17946,
+      "merged_on": "2026-12-09",
+      "group": "practice",
+      "title": "Include benefits in the gateway configuration",
+      "description": "Outpost, a component that merchants run themselves, fetches its configuration from our API. Add the organization's benefits to that configuration, including older versions that a customer can still have. When a benefit is created, changed or deleted, every Outpost should fetch the configuration again."
+    },
+    {
+      "pull_request": 18025,
+      "merged_on": "2026-12-09",
+      "group": "final",
+      "title": "Mark solved system alerts with a reaction",
+      "description": "When an automatic consistency check fails, a bot posts a message in Slack. When the check passes again, add a check mark reaction to every message about that failure, instead of posting a new message."
+    },
+    {
+      "pull_request": 17774,
+      "merged_on": "2026-12-03",
+      "group": "practice",
+      "title": "Block Lemon Squeezy card copies in the sandbox",
+      "description": "Lemon Squeezy handles only one card copy request per account. Outside production, refuse to start the card transfer of a Lemon Squeezy migration, and explain to the merchant that card copies only work in production."
+    },
+    {
+      "pull_request": 17596,
+      "merged_on": "2026-12-02",
+      "group": "final",
+      "title": "Pay for subscriptions with a shared payment token",
+      "description": "When a customer confirms a checkout for a subscription, accept a payment token that was shared with us. The permission behind the token must match the currency and the billing period. Refuse the token when the checkout needs no payment."
+    },
+    {
+      "pull_request": 17508,
+      "merged_on": "2026-11-30",
+      "group": "final",
+      "title": "Tell merchants about payment disputes",
+      "description": "Merchants should be able to receive a webhook when a customer opens a dispute, and again each time the status of the dispute changes. The messages should also look good when they are sent to Slack or Discord."
+    },
+    {
+      "pull_request": 16921,
+      "merged_on": "2026-11-19",
+      "group": "final",
+      "title": "Move a shop from Lemon Squeezy",
+      "description": "Merchants can already move to us from other payment providers. Let them also connect a Lemon Squeezy account, and read its products, customers and subscriptions. Card details come later. Our staff turn this on for each organization."
+    },
+    {
+      "pull_request": 16503,
+      "merged_on": "2026-11-10",
+      "group": "final",
+      "title": "Remind trial customers who have no card",
+      "description": "Before a free trial ends, customers get a reminder by email. If the customer has not saved a payment method, send a different email that asks them to add one, and says that the subscription ends with the trial if they do not."
+    },
+    {
+      "pull_request": 15853,
+      "merged_on": "2026-10-23",
+      "group": "practice",
+      "title": "Let an AI agent act for the user who claimed it",
+      "description": "An AI agent can sign up by itself, and a person can claim it later. After the claim, the agent should get access tokens of that person instead of its own. Until the person confirms, the agent is told to wait, and the claim can be used only once."
+    },
+    {
+      "pull_request": 15405,
+      "merged_on": "2026-10-14",
+      "group": "final",
+      "title": "Give a customer extra credits by hand",
+      "description": "Let a merchant add credits to one usage meter of a customer through the API. Sending the same request twice with the same external ID must not add the credits twice. Keep it behind a feature flag."
+    },
+    {
+      "pull_request": 15229,
+      "merged_on": "2026-10-08",
+      "group": "practice",
+      "title": "Find a meter by its external ID",
+      "description": "Add an API endpoint that returns a usage meter by the ID that the merchant gave it. If a user has several organizations and more than one has a meter with that ID, return a conflict error."
+    },
+    {
+      "pull_request": 15208,
+      "merged_on": "2026-10-07",
+      "group": "practice",
+      "title": "Show what a configuration change will do",
+      "description": "Merchants can describe their setup in a configuration file and ask for a plan before they apply it. For each item, the plan should list every field that changes, with the value before and after."
+    },
+    {
+      "pull_request": 14921,
+      "merged_on": "2026-09-29",
+      "group": "final",
+      "title": "Keep the original cancellation of moved subscriptions",
+      "description": "Some subscriptions that we take over from Stripe are already set to end. Keep the original date and reason of the cancellation, and do not tell the merchant about it as if it had just happened."
+    },
+    {
+      "pull_request": 14218,
+      "merged_on": "2026-09-07",
+      "group": "practice",
+      "title": "Measure which API versions are used",
+      "description": "Our API has several versions. Record which version each request used in the traces and in the request metrics, so that staff can see on a dashboard how much each version is still used."
+    },
+    {
+      "pull_request": 13723,
+      "merged_on": "2026-08-14",
+      "group": "practice",
+      "title": "Check the cards after a migration",
+      "description": "After the saved cards of a merchant were moved to us, go through all imported subscriptions and connect each one to the right card of its customer. Start this automatically when our staff finish the step before it, and report how many subscriptions have a card."
+    },
+    {
+      "pull_request": 13481,
+      "merged_on": "2026-08-10",
+      "group": "practice",
+      "title": "Show when a customer first used the product",
+      "description": "Usage events can arrive before the customer is created. Store the date of the first event that a customer caused, keep it correct when events arrive or an external ID is set later, and show it in the customer data of the API."
+    },
+    {
+      "pull_request": 13564,
+      "merged_on": "2026-08-06",
+      "group": "final",
+      "title": "Show the steps of moving saved cards",
+      "description": "When a merchant moves to us from another payment provider, moving the saved cards takes days or weeks and several parties do parts of the work. Add a checklist that tracks it. One step can be done at a time, each step says who has to act, and the steps differ depending on the old provider."
+    }
+  ]
+}

@@ -1,5 +1,8 @@
 {
   "permissions": {
-    "deny": ["Read(./benchmarks/inventree-answers.json)"]
+    "deny": [
+      "Read(./benchmarks/inventree-answers.json)",
+      "Read(./benchmarks/polar-answers.json)"
+    ]
   }
 }
