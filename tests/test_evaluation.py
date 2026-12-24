@@ -3,6 +3,7 @@
 import json
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -281,3 +282,31 @@ def test_inventree_questions_do_not_give_away_the_answers():
         assert answer.files_to_find, "nothing to predict"
         for path in answer.changed + answer.added:
             assert path not in text and Path(path).name not in text
+
+
+GIT = "git.exe" if sys.platform == "win32" else "git"
+
+
+def test_never_runs_git_from_the_current_folder(install, tmp_path, monkeypatch):
+    """A project could contain its own git.exe, and Windows would start that one."""
+    install(f"project/{GIT}", f"tools/{GIT}", path=[".", "tools"])
+    monkeypatch.chdir(tmp_path / "project")
+    started = []
+
+    def run(command, **_):
+        started.append(command[0])
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr("find_gaps_quickly.evaluation.history.subprocess.run", run)
+
+    History.download("somewhere", tmp_path / "project").find_answers([])
+
+    assert [Path(program) for program in started] == [tmp_path / "tools" / GIT]
+
+
+def test_missing_git_is_explained(install, tmp_path, monkeypatch):
+    install(f"project/{GIT}", path=["tools"])
+    monkeypatch.chdir(tmp_path / "project")
+
+    with pytest.raises(BenchmarkError, match="Git is not installed"):
+        History(tmp_path).find_answers([])

@@ -37,6 +37,7 @@ find-gaps-quickly/
 │   ├── engine.py              phase 6   runs the steps in order
 │   ├── report.py              phase 8   turns the map into text
 │   ├── paths.py               phase 13  spots tests and migrations
+│   ├── programs.py            phase 22  finds claude and git safely
 │   ├── search/                phase 13  finds files without AI
 │   │   ├── words.py                     splits names into words
 │   │   ├── keywords.py                  ranks files by words

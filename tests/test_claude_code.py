@@ -1,7 +1,6 @@
 """Checks how answers and problems from Claude Code are read. Never uses AI."""
 
 import json
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -158,25 +157,6 @@ def test_broken_letters_do_not_stop_a_question(claude):
     ClaudeCode("some-model").ask("Be short.", "half \ud83d", SHAPE, 60)
 
     assert started["input"] == b"half ?"
-
-
-@pytest.fixture
-def install(tmp_path, monkeypatch):
-    """Put pretend programs in folders, and choose which folders are on PATH."""
-
-    def put(*files, path):
-        for file in files:
-            program = tmp_path / file
-            program.parent.mkdir(exist_ok=True)
-            program.write_text("")
-            program.chmod(0o755)
-        folders = [
-            str(tmp_path / name) if name not in ("", ".") else name for name in path
-        ]
-        monkeypatch.setenv("PATH", os.pathsep.join(folders))
-        monkeypatch.delenv("NoDefaultCurrentDirectoryInExePath", raising=False)
-
-    return put
 
 
 PROGRAM = "claude.exe" if sys.platform == "win32" else "claude"

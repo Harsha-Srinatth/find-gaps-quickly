@@ -85,7 +85,7 @@ An agent is an AI in a loop: it asks for something, our code does it, and the AI
 
 **Outline.** A file's names, line numbers and connections, without its code. An AI can judge many files this way for the price of reading a few. `search/outline.py` stops before a size limit.
 
-**Never run a program from the scanned project.** On Windows, a search for `claude` starts in the current folder, so a project could put its own `claude.exe` there. `find_claude` in `ai/claude_code.py` only looks in the folders on your PATH. It also refuses `claude.cmd`, because that would lose our safety options.
+**Never run a program from the scanned project.** On Windows, a search for `claude` starts in the current folder, so a project could put its own `claude.exe` there. `programs.py` only looks in the folders on your PATH, for `claude` and for `git`. We also refuse `claude.cmd`, because that would lose our safety options.
 
 **Adapter.** One small file that hides which AI is used. To add an API key later, add a file next to `ai/claude_code.py` with the same `ask` function. Nothing else needs to change.
 
@@ -97,6 +97,7 @@ An agent is an AI in a loop: it asks for something, our code does it, and the AI
 |---|---|
 | `models.py` | The shape of each fact. Every fact has a file, a line, and "certain" or "unsure" |
 | `paths.py` | Says if a path is a test or a database migration |
+| `programs.py` | Finds `claude` and `git` safely |
 | `scanner.py` | Finds files |
 | `languages/` | One reader per language. Only Python for now |
 | `storage.py` | The only file that uses SQLite |

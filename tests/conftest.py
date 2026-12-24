@@ -1,5 +1,6 @@
 """Helpers shared by all test files. pytest finds this file by its name."""
 
+import os
 import shutil
 from pathlib import Path
 
@@ -27,3 +28,22 @@ def write():
         path.write_text(text, encoding="utf-8", newline="\n")
 
     return write_file
+
+
+@pytest.fixture
+def install(tmp_path, monkeypatch):
+    """Put pretend programs in folders, and choose which folders are on PATH."""
+
+    def put(*files, path):
+        for file in files:
+            program = tmp_path / file
+            program.parent.mkdir(exist_ok=True)
+            program.write_text("")
+            program.chmod(0o755)
+        folders = [
+            str(tmp_path / name) if name not in ("", ".") else name for name in path
+        ]
+        monkeypatch.setenv("PATH", os.pathsep.join(folders))
+        monkeypatch.delenv("NoDefaultCurrentDirectoryInExePath", raising=False)
+
+    return put

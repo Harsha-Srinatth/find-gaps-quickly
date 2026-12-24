@@ -5,8 +5,6 @@ own API key, and that will be another file next to this one.
 """
 
 import json
-import os
-import shutil
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -14,6 +12,7 @@ from time import perf_counter
 from typing import Any
 
 from find_gaps_quickly.ai.base import AIError, Reply, UnfinishedError
+from find_gaps_quickly.programs import programs_on_path
 
 
 class ClaudeCode:
@@ -101,28 +100,20 @@ class ClaudeCode:
 
 
 def find_claude() -> str:
-    """Return the full path of the installed `claude` program.
-
-    We look in each PATH folder ourselves. On Windows, the usual search starts in
-    the current folder, so a project could put its own claude.exe there and we
-    would run it. A folder that is not a full path has the same problem.
-    """
-    refused = None
-    for folder in os.get_exec_path():
-        if not os.path.isabs(folder):
-            continue
-        program = shutil.which(os.path.join(folder, "claude"))
-        if program is None:
-            continue
-        # Windows runs these through cmd.exe, which cuts our options at the first
-        # line break. The options that keep Claude away from files would be lost.
-        if Path(program).suffix.lower() in {".cmd", ".bat"}:
-            refused = refused or program
-            continue
-        return program
-    if refused:
+    """Return the full path of the installed `claude` program."""
+    found = list(programs_on_path("claude"))
+    # Windows runs .cmd files through cmd.exe, which cuts our options at the first
+    # line break. The options that keep Claude away from files would be lost.
+    safe = [
+        program
+        for program in found
+        if Path(program).suffix.lower() not in {".cmd", ".bat"}
+    ]
+    if safe:
+        return safe[0]
+    if found:
         raise AIError(
-            f"{refused} cannot be used safely. Install the version of Claude Code "
+            f"{found[0]} cannot be used safely. Install the version of Claude Code "
             "that has claude.exe"
         )
     raise AIError("Claude Code is not installed, so `claude` was not found")

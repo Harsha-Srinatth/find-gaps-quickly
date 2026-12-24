@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 
 from find_gaps_quickly.evaluation.features import Answer, BenchmarkError
+from find_gaps_quickly.programs import programs_on_path
 
 
 class History:
@@ -104,21 +105,21 @@ def _empty_part(folder: Path) -> Path:
 
 
 def _git(*arguments: str, index: Path | None = None) -> str:
+    program = next(programs_on_path("git"), None)
+    if program is None:
+        raise BenchmarkError("Git is not installed")
     # Never stop to ask for a password: these projects are public.
     environment = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
     if index is not None:
         environment["GIT_INDEX_FILE"] = str(index)
-    try:
-        result = subprocess.run(
-            ["git", *arguments],
-            capture_output=True,
-            encoding="utf-8",
-            errors="surrogateescape",
-            env=environment,
-            check=False,
-        )
-    except FileNotFoundError as error:
-        raise BenchmarkError("Git is not installed") from error
+    result = subprocess.run(
+        [program, *arguments],
+        capture_output=True,
+        encoding="utf-8",
+        errors="surrogateescape",
+        env=environment,
+        check=False,
+    )
     if result.returncode != 0:
         raise BenchmarkError(f"Git failed: {result.stderr.strip()}")
     return result.stdout
