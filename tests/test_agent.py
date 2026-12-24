@@ -1,5 +1,7 @@
 """Checks the agent with a pretend AI that follows a script. Never uses AI."""
 
+import random
+
 import pytest
 
 from find_gaps_quickly.ai import agent
@@ -197,3 +199,56 @@ def test_unknown_cost_stays_unknown(ask):
 def test_an_answer_in_the_wrong_shape_is_an_error(ask, data):
     with pytest.raises(AIError, match="shape"):
         ask(PretendAI(data))
+
+
+def test_random_and_hostile_requests_are_harmless(repo, tmp_path):
+    """A fixed seed, so the same requests are tried every time."""
+    choose = random.Random(3)
+    (tmp_path / "secret.py").write_text("password = 1")
+    (repo / ".env").write_text("password = 2")
+    before = {path: path.read_bytes() for path in repo.rglob("*") if path.is_file()}
+    arguments = [
+        "../secret.py", r"..\secret.py", ".env", "shop/../.env", "", "\0", "CON", "*",
+        "shop/cart.py\0", "a" * 5000, '" OR 1=1 --', "NEAR(", "//server/x", "\ud83d",
+        "app.py", "shop/cart.py", "shop",
+    ]  # fmt: skip
+    questions = []
+
+    class CrazyAI:
+        name = provider = "crazy"
+
+        def ask(self, instructions, question, shape, time_limit):
+            questions.append(question)
+            requests = [
+                {
+                    "tool": choose.choice(["search", "outline", "read", "write", ""]),
+                    "argument": choose.choice(arguments),
+                    "line": choose.choice([-5, 0, 1, 10**9]),
+                }
+                for _ in range(choose.randrange(9))
+            ]
+            files = [
+                {"path": choose.choice(arguments), "reason": "x", "likely": True}
+                for _ in range(choose.randrange(4))
+            ]
+            return Reply(
+                data={"requests": requests, "files": files},
+                seconds=1,
+                cost_usd=None,
+                input_tokens=None,
+                output_tokens=None,
+            )
+
+    with CodeMap(tmp_path / "map.db") as code_map:
+        update_map(repo, code_map)
+        real = {file.path for file in code_map.files()}
+        for _ in range(40):
+            try:
+                findings = find_affected_files(CrazyAI(), code_map, repo, "cart")
+            except UnfinishedError:
+                continue
+            assert {file.path for file in findings.files} <= real
+
+    assert not any("password" in question for question in questions)
+    after = {path: path.read_bytes() for path in repo.rglob("*") if path.is_file()}
+    assert after == before

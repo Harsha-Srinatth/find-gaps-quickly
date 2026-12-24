@@ -151,6 +151,15 @@ def test_every_letter_reaches_a_real_program(monkeypatch):
     assert options[options.index("--tools") + 1] == ""
 
 
+def test_broken_letters_do_not_stop_a_question(claude):
+    """An AI can ask for half of an emoji, and we repeat its request to it."""
+    started = claude(GOOD)
+
+    ClaudeCode("some-model").ask("Be short.", "half \ud83d", SHAPE, 60)
+
+    assert started["input"] == b"half ?"
+
+
 @pytest.fixture
 def install(tmp_path, monkeypatch):
     """Put pretend programs in folders, and choose which folders are on PATH."""

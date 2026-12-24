@@ -113,7 +113,6 @@ def test_a_stopped_test_can_continue(questions, tmp_path):
         (["--limit", "0"], "must be 1 or more"),
         (["--tool", "links", "--share", "-1"], "must be from 0 to 1"),
         (["--tool", "links", "--share", "nan"], "must be from 0 to 1"),
-        (["--folder", "nowhere"], "Run prepare first"),
         (["--resume"], "another tool: something else"),
     ],
 )
@@ -125,6 +124,14 @@ def test_mistakes_are_explained(run, tmp_path, arguments, message):
 
     assert code == 1
     assert message in text
+
+
+def test_missing_old_code_is_explained(run, tmp_path):
+    code, text = run("predict", tmp_path / "p.json", "--folder", tmp_path / "nowhere")
+
+    assert code == 1
+    assert "Run prepare first" in text
+    assert not (tmp_path / "p.json").exists()
 
 
 def test_the_baseline_gets_the_folder_and_the_same_question(tmp_path):
@@ -214,6 +221,50 @@ def test_resume_does_not_mix_practice_and_final(run, tmp_path):
     assert code == 1
     assert "other questions" in text
     assert output.read_bytes() == before
+
+
+@pytest.mark.parametrize(
+    "text", ['{"tool": "our agent, m", "predictions": []}', "my own notes"]
+)
+def test_another_file_is_never_replaced(run, tmp_path, text):
+    """Forgetting --tool must not destroy answers of another tool."""
+    output = tmp_path / "p.json"
+    output.write_text(text)
+
+    code, _ = run("predict", output, "--folder", tmp_path / "old")
+
+    assert code == 1
+    assert output.read_text() == text
+
+
+def test_a_free_tool_can_run_again_with_the_same_settings(run, tmp_path):
+    output = tmp_path / "p.json"
+
+    for _ in range(2):
+        assert run("predict", output, "--folder", tmp_path / "old")[0] == 0
+
+
+def test_tools_get_a_full_folder_path(questions, tmp_path, monkeypatch):
+    """Claude Code can answer with full paths, so we must know the full folder."""
+    monkeypatch.chdir(tmp_path)
+    folders = []
+
+    def remember(_, folder, __):
+        folders.append(folder)
+        return Found(files=(), cost_usd=0)
+
+    predict(questions, Path("old"), Group.PRACTICE, "x", remember, tmp_path / "p.json")
+
+    assert all(folder.is_absolute() for folder in folders) and len(folders) == 2
+
+
+def test_broken_letters_from_an_ai_can_be_saved(questions, tmp_path):
+    output = tmp_path / "p.json"
+    broken = Found(files=("\ud83d.py", "caf\u00e9.py"), cost_usd=0)
+
+    predict(questions, tmp_path / "old", Group.PRACTICE, "x", lambda *_: broken, output)
+
+    assert load_predictions(output)[1][1].files == broken.files
 
 
 def test_a_failed_save_keeps_the_earlier_answers(questions, tmp_path, monkeypatch):

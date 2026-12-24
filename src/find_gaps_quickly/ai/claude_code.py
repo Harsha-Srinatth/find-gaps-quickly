@@ -79,7 +79,8 @@ class ClaudeCode:
             result = subprocess.run(
                 command,
                 # As bytes, because Windows changes the line endings of text.
-                input=question.encode(),
+                # An AI can write half an emoji, which cannot be sent back to it.
+                input=question.encode(errors="replace"),
                 capture_output=True,
                 cwd=folder,
                 timeout=time_limit,

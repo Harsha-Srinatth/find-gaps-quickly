@@ -129,7 +129,8 @@ def predict(
     out of time found nothing, and does not get a second chance.
     """
     benchmark = load_questions(questions_path)
-    home = folder / benchmark.repository.replace("/", "-")
+    # Full, so a full path in an answer can be compared with it.
+    home = folder.resolve() / benchmark.repository.replace("/", "-")
     asked = [question for question in benchmark.questions if question.group is group]
     done = _earlier(output, name) if resume else {}
     if done.keys() - {question.pull_request for question in asked}:
@@ -210,7 +211,8 @@ def _save(output: Path, name: str, predictions: Sequence[Prediction]) -> None:
         ],
     }
     output.parent.mkdir(parents=True, exist_ok=True)
-    text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+    # Unusual letters are saved as codes, because an AI can write broken ones.
+    text = json.dumps(data, indent=2) + "\n"
     # Write next to it first. A stopped save must not damage earlier answers.
     part = output.with_name(f"{output.name}.part")
     part.write_text(text, encoding="utf-8", newline="\n")

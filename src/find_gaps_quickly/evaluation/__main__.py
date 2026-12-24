@@ -104,12 +104,15 @@ def _predict(options: argparse.Namespace) -> str:
     if not 0 <= options.share <= 1:
         raise BenchmarkError("--share must be from 0 to 1")
     name, tool = _choose_tool(options)
-    if options.tool in AI_TOOLS:
-        if options.output.exists() and not options.resume:
+    if options.output.exists() and not options.resume:
+        # Only free answers of this same tool may be replaced.
+        saved_name, _ = load_predictions(options.output)
+        if saved_name != name or options.tool in AI_TOOLS:
             raise BenchmarkError(
-                f"{options.output} already exists, and its answers used AI. "
-                "Continue it with --resume, or choose another name."
+                f"{options.output} already has predictions of {saved_name}. "
+                "Continue the same tool with --resume, or choose another name."
             )
+    if options.tool in AI_TOOLS:
         print(f"Sending the old code to {ClaudeCode.provider} ...", file=sys.stderr)
     return predict(
         options.questions,
