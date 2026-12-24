@@ -1,0 +1,190 @@
+"""Checks how answers and problems from Claude Code are read. Never uses AI."""
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from find_gaps_quickly.ai import claude_code
+from find_gaps_quickly.ai.base import AIError, UnfinishedError
+from find_gaps_quickly.ai.claude_code import ClaudeCode, find_claude
+
+SHAPE = {"type": "object", "properties": {"word": {"type": "string"}}}
+GOOD = {
+    "is_error": False,
+    "structured_output": {"word": "blue"},
+    "total_cost_usd": 0.01,
+    "usage": {
+        "input_tokens": 10,
+        "cache_creation_input_tokens": 200,
+        "cache_read_input_tokens": 3000,
+        "output_tokens": 5,
+    },
+}
+
+
+@pytest.fixture
+def claude(monkeypatch):
+    """Pretend to be the `claude` program, and remember how it was started."""
+    monkeypatch.setattr(claude_code, "find_claude", lambda: "claude")
+    started = {}
+
+    def answer_with(output, error=None):
+        def run(command, **options):
+            started.update(options, command=command)
+            started["folder_was_empty"] = not list(Path(options["cwd"]).iterdir())
+            if error:
+                raise error
+            text = output if isinstance(output, str) else json.dumps(output)
+            return subprocess.CompletedProcess(command, 0, text, "some warning")
+
+        monkeypatch.setattr(claude_code.subprocess, "run", run)
+        return started
+
+    return answer_with
+
+
+def ask():
+    return ClaudeCode("some-model").ask("Be short.", "Which colour?", SHAPE, 60)
+
+
+def test_reads_the_answer_and_what_it_cost(claude):
+    claude(GOOD)
+
+    reply = ask()
+
+    assert reply.data == {"word": "blue"}
+    assert reply.cost_usd == 0.01
+    assert (reply.input_tokens, reply.output_tokens) == (3210, 5)
+    assert reply.seconds >= 0
+
+
+def test_claude_gets_only_the_question(claude):
+    started = claude(GOOD)
+
+    ask()
+
+    command = started["command"]
+    assert command[command.index("--tools") + 1] == ""
+    assert command[command.index("--model") + 1] == "some-model"
+    assert {"--safe-mode", "--strict-mcp-config"} <= set(command)
+    assert started["input"] == "Which colour?"
+    assert started["folder_was_empty"]
+    assert started["timeout"] == 60
+
+
+@pytest.mark.parametrize("usage", [{}, {"usage": None}, {"usage": []}])
+def test_unknown_cost_is_not_zero(claude, usage):
+    claude({"structured_output": {"word": "blue"}, **usage})
+
+    reply = ask()
+
+    assert (reply.cost_usd, reply.input_tokens, reply.output_tokens) == (None,) * 3
+
+
+@pytest.mark.parametrize(
+    ("output", "message"),
+    [
+        # The real text when nobody is logged in, seen on 24 December 2026.
+        (
+            {"is_error": True, "result": "Not logged in \u00b7 Please run /login"},
+            "type /login",
+        ),
+        ({"is_error": True, "result": "You've hit your limit"}, "hit your limit"),
+        ({"is_error": False, "result": "blue"}, "not in the shape"),
+        ("", "did not answer: some warning"),
+        ("[]", "did not answer"),
+    ],
+)
+def test_problems_are_explained(claude, output, message):
+    claude(output)
+
+    with pytest.raises(AIError, match=message):
+        ask()
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (subprocess.TimeoutExpired("claude", 60), "after 60 seconds"),
+        (PermissionError("blocked"), "Cannot start"),
+    ],
+)
+def test_a_program_that_fails_is_explained(claude, error, message):
+    claude(GOOD, error)
+
+    with pytest.raises(AIError, match=message) as problem:
+        ask()
+
+    # Running out of time is the only one that means "it was working on it".
+    timed_out = isinstance(error, subprocess.TimeoutExpired)
+    assert isinstance(problem.value, UnfinishedError) == timed_out
+
+
+@pytest.fixture
+def install(tmp_path, monkeypatch):
+    """Put pretend programs in folders, and choose which folders are on PATH."""
+
+    def put(*files, path):
+        for file in files:
+            program = tmp_path / file
+            program.parent.mkdir(exist_ok=True)
+            program.write_text("")
+            program.chmod(0o755)
+        folders = [
+            str(tmp_path / name) if name not in ("", ".") else name for name in path
+        ]
+        monkeypatch.setenv("PATH", os.pathsep.join(folders))
+        monkeypatch.delenv("NoDefaultCurrentDirectoryInExePath", raising=False)
+
+    return put
+
+
+PROGRAM = "claude.exe" if sys.platform == "win32" else "claude"
+
+
+def test_finds_the_installed_program(install, tmp_path):
+    install(f"tools/{PROGRAM}", path=["empty", "tools"])
+
+    assert Path(find_claude()).samefile(tmp_path / "tools" / PROGRAM)
+
+
+@pytest.mark.parametrize("path", [["tools"], [".", "tools"], ["", "tools"]])
+def test_never_runs_a_program_from_the_current_folder(
+    install, tmp_path, monkeypatch, path
+):
+    """Windows looks there first, so a scanned project could run its own program."""
+    install(f"project/{PROGRAM}", f"tools/{PROGRAM}", path=path)
+    monkeypatch.chdir(tmp_path / "project")
+
+    assert Path(find_claude()).samefile(tmp_path / "tools" / PROGRAM)
+
+
+def test_missing_program_is_explained(install, tmp_path, monkeypatch):
+    install(f"project/{PROGRAM}", path=["tools"])
+    monkeypatch.chdir(tmp_path / "project")
+
+    with pytest.raises(AIError, match="not installed"):
+        ask()
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="only Windows has .cmd files")
+def test_a_cmd_file_is_refused_because_it_loses_safety_options(install):
+    install("tools/claude.cmd", path=["tools"])
+
+    with pytest.raises(AIError, match="claude.exe"):
+        ask()
+
+
+def test_the_baseline_can_only_read_and_search_in_its_folder(claude, tmp_path):
+    started = claude(GOOD)
+
+    ClaudeCode("some-model").ask_about_folder("Find.", "Which?", SHAPE, 60, tmp_path)
+
+    command = started["command"]
+    assert command[command.index("--tools") + 1] == "Read,Grep,Glob"
+    assert "--restricted" in command
+    assert started["cwd"] == tmp_path
