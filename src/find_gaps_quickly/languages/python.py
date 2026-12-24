@@ -57,7 +57,9 @@ class PythonReader:
     version = 1
 
     def read(self, path: str, code: bytes) -> FileFacts:
-        tree = Parser(_PYTHON).parse(_to_utf8(code))
+        text = _to_text(code)
+        # tree-sitter needs UTF-8, but a Python file may name another encoding.
+        tree = Parser(_PYTHON).parse(text.encode())
         has_error = tree.root_node.has_error
         # After a syntax error, tree-sitter guesses how the rest fits together.
         certainty = Certainty.UNSURE if has_error else Certainty.CERTAIN
@@ -78,6 +80,7 @@ class PythonReader:
             symbols=tuple(symbols),
             imports=tuple(sorted(imports, key=lambda fact: fact.location.line)),
             has_syntax_error=has_error,
+            text=text,
         )
 
     def link(
@@ -86,15 +89,14 @@ class PythonReader:
         return find_links(paths, symbols, imports)
 
 
-def _to_utf8(code: bytes) -> bytes:
-    """tree-sitter needs UTF-8, but a Python file may name another encoding."""
+def _to_text(code: bytes) -> str:
     try:
         encoding, _ = tokenize.detect_encoding(io.BytesIO(code).readline)
         text = code.decode(encoding)
     except (SyntaxError, UnicodeDecodeError, LookupError) as error:
         raise UnreadableCodeError(f"not readable as text: {error}") from error
     # Python accepts all three line endings, but tree-sitter only counts "\n".
-    return text.replace("\r\n", "\n").replace("\r", "\n").encode()
+    return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
 def _read_definitions(

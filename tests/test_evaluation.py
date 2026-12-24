@@ -13,11 +13,11 @@ from find_gaps_quickly.evaluation.features import (
     BenchmarkError,
     Group,
     answers_path,
-    is_test,
     load_answers,
     load_questions,
 )
 from find_gaps_quickly.evaluation.history import History
+from find_gaps_quickly.paths import is_test
 
 QUESTIONS = Path(__file__).parents[1] / "benchmarks" / "inventree.json"
 

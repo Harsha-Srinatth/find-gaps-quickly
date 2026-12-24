@@ -11,9 +11,9 @@ from pathlib import Path, PurePosixPath
 from find_gaps_quickly.evaluation.features import (
     Answer,
     BenchmarkError,
-    is_test,
     read_json,
 )
+from find_gaps_quickly.paths import is_test
 
 
 @dataclass(frozen=True)

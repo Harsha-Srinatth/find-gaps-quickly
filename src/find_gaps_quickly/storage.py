@@ -7,7 +7,7 @@ later should mean changing this file and nothing else.
 import json
 import sqlite3
 from collections import Counter
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Self
@@ -24,13 +24,15 @@ from find_gaps_quickly.models import (
     Symbol,
     SymbolKind,
 )
+from find_gaps_quickly.search.words import split_words
 
 # SQLite keeps this number inside the file, so we can recognise our own maps.
 APPLICATION_ID = 0x46475131
 
-# Increase this when the tables change. A map is only a saved copy of facts we
-# can read again, so older maps are emptied and filled by the next scan.
-SCHEMA_VERSION = 2
+# Increase this when the tables change, or when split_words() splits differently.
+# A map is only a saved copy of facts we can read again, so older maps are emptied
+# and filled by the next scan.
+SCHEMA_VERSION = 4
 
 _TABLES = """
 CREATE TABLE about (
@@ -38,7 +40,8 @@ CREATE TABLE about (
     value TEXT NOT NULL
 );
 CREATE TABLE files (
-    path TEXT PRIMARY KEY,
+    id INTEGER PRIMARY KEY,
+    path TEXT NOT NULL UNIQUE,
     language TEXT NOT NULL,
     fingerprint TEXT NOT NULL,
     has_syntax_error INTEGER NOT NULL
@@ -73,12 +76,20 @@ CREATE TABLE skipped (
     path TEXT NOT NULL,
     reason TEXT NOT NULL
 );
+CREATE VIRTUAL TABLE words USING fts5 (
+    path, names, code, tokenize = 'porter unicode61'
+);
 CREATE INDEX symbols_by_path ON symbols (path);
 CREATE INDEX imports_by_path ON imports (path);
 CREATE INDEX links_by_path ON links (path);
 CREATE INDEX links_by_target ON links (target);
 CREATE INDEX missing_imports_by_path ON missing_imports (path);
 """
+
+
+# How much a word counts in a file's path, in the names it defines, and in its code.
+# Equal, because no score has shown yet that anything else is better.
+_WORD_WEIGHTS = (1.0, 1.0, 1.0)
 
 
 class MapError(Exception):
@@ -137,8 +148,11 @@ class CodeMap:
 
     def _table_names(self) -> list[str]:
         # Newest first, so a table is dropped before the table it points to.
+        # The word search has "shadow" tables, which SQLite manages by itself.
         rows = self._db.execute(
-            "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY rowid DESC"
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT IN "
+            "(SELECT name FROM pragma_table_list WHERE type = 'shadow') "
+            "ORDER BY rowid DESC"
         )
         return [name for (name,) in rows]
 
@@ -164,9 +178,15 @@ class CodeMap:
     def save_file(self, file: SourceFile, fingerprint: str, facts: FileFacts) -> None:
         """Save one file and its facts, replacing what we knew before."""
         self.remove_files([file.path])
-        self._db.execute(
-            "INSERT INTO files VALUES (?, ?, ?, ?)",
+        file_id = self._db.execute(
+            "INSERT INTO files (path, language, fingerprint, has_syntax_error) "
+            "VALUES (?, ?, ?, ?)",
             (file.path, file.language, fingerprint, facts.has_syntax_error),
+        ).lastrowid
+        names = " ".join(symbol.name for symbol in facts.symbols)
+        self._db.execute(
+            "INSERT INTO words (rowid, path, names, code) VALUES (?, ?, ?, ?)",
+            (file_id, *map(split_words, (file.path, names, facts.text))),
         )
         self._db.executemany(
             "INSERT INTO symbols VALUES (?, ?, ?, ?, ?)",
@@ -191,9 +211,13 @@ class CodeMap:
 
     def remove_files(self, paths: Iterable[str]) -> None:
         """Forget these files. SQLite removes their facts too (ON DELETE CASCADE)."""
+        rows = [(path,) for path in paths]
+        # CASCADE does not work for the word search, so clean that first.
         self._db.executemany(
-            "DELETE FROM files WHERE path = ?", [(path,) for path in paths]
+            "DELETE FROM words WHERE rowid = (SELECT id FROM files WHERE path = ?)",
+            rows,
         )
+        self._db.executemany("DELETE FROM files WHERE path = ?", rows)
 
     def replace_links(
         self, links: Iterable[Link], missing: Iterable[MissingImport]
@@ -237,6 +261,30 @@ class CodeMap:
         )
         return Counter({Certainty(certainty): count for certainty, count in rows})
 
+    # Searching
+
+    def search(self, words: Sequence[str]) -> list[tuple[str, float]]:
+        """Files with at least one of the words, best first. A high score is good."""
+        if not words:
+            return []
+        weights = ", ".join(map(str, _WORD_WEIGHTS))
+        rows = self._db.execute(
+            # SQLite gives the best match the lowest number, so turn it around.
+            f"SELECT files.path, -bm25(words, {weights}) AS score "
+            "FROM words JOIN files ON files.id = words.rowid "
+            "WHERE words MATCH ? ORDER BY score DESC, files.path",
+            (" OR ".join(map(_quoted, words)),),
+        )
+        return list(rows)
+
+    def files_with_word(self, word: str) -> set[str]:
+        rows = self._db.execute(
+            "SELECT files.path FROM words JOIN files ON files.id = words.rowid "
+            "WHERE words MATCH ?",
+            (_quoted(word),),
+        )
+        return {path for (path,) in rows}
+
     # Reading
 
     def about(self, key: str) -> str | None:
@@ -258,10 +306,12 @@ class CodeMap:
         )
         return [path for (path,) in rows]
 
-    def symbols(self) -> list[Symbol]:
+    def symbols(self, path: str | None = None) -> list[Symbol]:
+        """All names, or only the ones in one file."""
         rows = self._db.execute(
             "SELECT path, line, name, kind, certainty FROM symbols "
-            "ORDER BY path, line, rowid"
+            "WHERE ?1 IS NULL OR path = ?1 ORDER BY path, line, rowid",
+            (path,),
         )
         return [
             Symbol(
@@ -288,10 +338,13 @@ class CodeMap:
             for path, line, module, names, certainty in rows
         ]
 
-    def links(self) -> list[Link]:
+    def links(self, source: str | None = None, target: str | None = None) -> list[Link]:
+        """All links, or only those from `source` or to `target`."""
         rows = self._db.execute(
             "SELECT path, line, target, certainty FROM links "
-            "ORDER BY path, line, target"
+            "WHERE (?1 IS NULL OR path = ?1) AND (?2 IS NULL OR target = ?2) "
+            "ORDER BY path, line, target",
+            (source, target),
         )
         return [
             Link(
@@ -317,3 +370,8 @@ class CodeMap:
     def skipped(self) -> list[SkippedPath]:
         rows = self._db.execute("SELECT path, reason FROM skipped ORDER BY path")
         return [SkippedPath(path=path, reason=reason) for path, reason in rows]
+
+
+def _quoted(word: str) -> str:
+    """Make SQLite read this as a plain word, never as a search command."""
+    return '"' + word.replace('"', '""') + '"'

@@ -22,6 +22,7 @@ class FileFacts:
     symbols: tuple[Symbol, ...]
     imports: tuple[Import, ...]
     has_syntax_error: bool
+    text: str  # the code itself, for the word search
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

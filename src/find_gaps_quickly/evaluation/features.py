@@ -8,7 +8,9 @@ import json
 import re
 from dataclasses import dataclass
 from enum import StrEnum
-from pathlib import Path, PurePosixPath
+from pathlib import Path
+
+from find_gaps_quickly.paths import is_test
 
 
 class BenchmarkError(Exception):
@@ -60,17 +62,6 @@ class Answer:
         return tuple(
             path for path in self.changed if path.endswith(".py") and not is_test(path)
         )
-
-
-def is_test(path: str) -> bool:
-    """Say if a file only tests other code, judging by its name and folder."""
-    file = PurePosixPath(path)
-    return (
-        not {"test", "tests", "testing"}.isdisjoint(file.parts[:-1])
-        or file.stem in {"test", "tests", "conftest"}
-        or file.stem.startswith("test_")
-        or file.stem.endswith(("_test", "_tests"))
-    )
 
 
 def answers_path(questions_path: Path) -> Path:
