@@ -12,6 +12,10 @@ from importlib.metadata import version
 from pathlib import Path, PurePath
 
 from find_gaps_quickly import engine, report
+from find_gaps_quickly.ai.agent import find_affected_files
+from find_gaps_quickly.ai.base import AIError
+from find_gaps_quickly.ai.claude_code import ClaudeCode
+from find_gaps_quickly.search.keywords import rank_files
 from find_gaps_quickly.storage import MapError
 
 PROGRAM_NAME = "find-gaps-quickly"
@@ -23,8 +27,8 @@ def build_parser() -> argparse.ArgumentParser:
         prog=PROGRAM_NAME,
         description=(
             "Shows where an AI feature fits in an existing codebase "
-            "and which files it affects. For now, it maps how the files of a "
-            "Python project are connected."
+            "and which files it affects. For now, it maps a Python project, and "
+            "lists files that a feature may affect."
         ),
     )
     parser.add_argument(
@@ -50,7 +54,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     show.set_defaults(run=_show)
 
-    for command in (scan, show):
+    find = commands.add_parser(
+        "find",
+        help="list the files a new feature may affect",
+        description=_find.__doc__,
+    )
+    find.set_defaults(run=_find)
+
+    for command in (scan, show, find):
         command.add_argument("folder", type=Path, help="the project folder")
         command.add_argument(
             "--map",
@@ -58,6 +69,17 @@ def build_parser() -> argparse.ArgumentParser:
             metavar="FILE",
             help="where the map is saved (default: a file in your home folder)",
         )
+
+    find.add_argument("feature", help="the feature, described in a sentence or two")
+    find.add_argument(
+        "--limit", type=_at_least_one, default=10, help="how many files to list"
+    )
+    find.add_argument(
+        "--ai",
+        metavar="MODEL",
+        help="let this Claude model look for the files. Sends parts of your code "
+        "to Anthropic, through Claude Code",
+    )
     return parser
 
 
@@ -79,7 +101,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except BrokenPipeError:
         # The reader stopped early, as in "show . | head". That is not an error.
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
-    except (MapError, OSError) as error:
+    except (AIError, MapError, OSError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
@@ -112,6 +134,31 @@ def _show(options: argparse.Namespace) -> str:
                 "such as shop/cart.py, and scan again if the file is new."
             )
         return report.file_details(code_map, path, limit)
+
+
+def _find(options: argparse.Namespace) -> str:
+    """List the files a new feature may affect. Every result is a guess. Without
+    --ai, it compares words on your own computer and sends nothing."""
+    map_path = options.map or engine.default_map_path(options.folder)
+    with engine.open_map_to_read(options.folder, map_path) as code_map:
+        if not options.ai:
+            matches = rank_files(code_map, options.feature)
+            return report.matches(code_map, matches, options.limit)
+        model = ClaudeCode(options.ai)
+        print(
+            f"Sending your question and parts of the code to {model.provider} "
+            f"({model.name}) ...",
+            file=sys.stderr,
+        )
+        findings = find_affected_files(model, code_map, options.folder, options.feature)
+        return report.ai_findings(code_map, findings)
+
+
+def _at_least_one(typed: str) -> int:
+    number = int(typed)
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be 1 or more")
+    return number
 
 
 def _path_in_map(typed: str, folder: Path) -> str:

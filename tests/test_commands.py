@@ -4,7 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from find_gaps_quickly import engine, storage
+from find_gaps_quickly import cli, engine, storage
+from find_gaps_quickly.ai.base import Reply
 from find_gaps_quickly.cli import main
 
 
@@ -221,3 +222,55 @@ def test_an_empty_folder_works(run, tmp_path):
 
     assert run("scan", tmp_path / "empty")[0] == 0
     assert "Files       0\n" in run("show", tmp_path / "empty")[1]
+
+
+def test_find_lists_guesses_with_their_words(repo, run):
+    run("scan", repo)
+
+    code, text, _ = run("find", repo, "Show the total before you pay", "--limit", 1)
+
+    assert code == 0
+    assert "These are guesses from matching words" in text
+    assert "1. shop/payments.py  (" in text
+    assert "weaker" in text
+
+
+def test_find_explains_when_nothing_matches(repo, run):
+    run("scan", repo)
+
+    assert "No file matches" in run("find", repo, "zebra")[1]
+
+
+def test_find_with_ai_says_that_code_is_sent(repo, run, monkeypatch):
+    class PretendClaude:
+        provider = "pretend company"
+
+        def __init__(self, model):
+            self.name = model
+
+        def ask(self, *_):
+            files = [
+                {"path": "shop/payments.py", "reason": "pay() changes", "likely": True},
+                {"path": "app.py", "reason": "maybe the menu", "likely": False},
+                {"path": "gone.py", "reason": "invented", "likely": True},
+            ]
+            return Reply(
+                data={"requests": [], "files": files},
+                seconds=3,
+                cost_usd=None,
+                input_tokens=1,
+                output_tokens=1,
+            )
+
+    monkeypatch.setattr(cli, "ClaudeCode", PretendClaude)
+    run("scan", repo)
+
+    code, text, warning = run("find", repo, "refund", "--ai", "some-model")
+
+    assert code == 0
+    assert "parts of the code to pretend company (some-model)" in warning
+    assert "Likely: shop/payments.py\n  pay() changes" in text
+    assert "Possible: app.py" in text
+    assert "not in the map: gone.py" in text
+    assert "Scanned " in text
+    assert "Cost        unknown" in text
