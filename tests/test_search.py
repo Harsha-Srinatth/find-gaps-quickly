@@ -84,6 +84,57 @@ def test_a_rare_word_counts_more_than_a_common_one(project):
     assert best.path == "rare.py"
 
 
+def test_a_word_in_the_path_counts_extra(project):
+    # Without the extra points, the file that repeats the word would win.
+    long_text = "price = 1\n" * 50
+    code_map = project(
+        {
+            "meter/service.py": long_text + "meter = 1",
+            "billing.py": "meter = meter + meter",
+        }
+        | {f"file_{n}.py": "price = 1" for n in range(8)}
+    )
+
+    assert paths(rank_files(code_map, "meter")) == ["meter/service.py", "billing.py"]
+
+
+def test_a_file_gains_from_good_files_in_its_folder(project):
+    strong = {f"shop/good_{n}.py": "refund = refund" for n in range(3)}
+    weak = "refund = 1\n" + "price = 1\n" * 20
+    code_map = project(strong | {"cart/weak.py": weak, "shop/weak.py": weak})
+
+    ranked = paths(rank_files(code_map, "refund"))
+
+    assert ranked[-2:] == ["shop/weak.py", "cart/weak.py"]
+
+
+def test_a_file_does_not_gain_from_itself_or_from_tests(project):
+    code_map = project(
+        {
+            "a/shop.py": "refund = 1",
+            "b/shop.py": "refund = 1",
+            "b/test_shop.py": "refund = refund",
+        }
+    )
+
+    first, second = rank_files(code_map, "refund")
+
+    [(_, words_only), *_] = [
+        row for row in code_map.search(["refund"]) if row[0] == "a/shop.py"
+    ]
+    assert first.score == second.score == words_only
+
+
+def test_one_good_neighbour_gives_a_third_of_the_full_gain(project):
+    code_map = project({"shop/good.py": "refund = refund", "shop/weak.py": "refund"})
+    words_only = dict(code_map.search(["refund"]))
+
+    scores = {match.path: match.score for match in rank_files(code_map, "refund")}
+
+    gain = scores["shop/weak.py"] - words_only["shop/weak.py"]
+    assert gain == pytest.approx(0.5 * words_only["shop/good.py"] / 3)
+
+
 def test_a_match_says_which_words_were_found_rarest_first(project):
     code_map = project({"a.py": "order = refund = 1", "b.py": "order = 1"})
 

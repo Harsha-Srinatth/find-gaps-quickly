@@ -228,8 +228,8 @@ These phases turn a built tool into a proven one.
 |---|---|---|---|---|---|
 | 21 | First score | Score word search and link following | We know if links help, and drop them if not | | Done |
 | 22 | More questions | Add features from a second open-source project | At least 40 questions, half for practice | Agree on the project | Done |
-| 23 | Better search | Improve word search with practice questions only, one change at a time | Each change that stays raised the score, and hurt neither project | | Next |
-| 24 | First real AI test | Our agent against Claude Code alone | Both have a score, time and cost | Log in, choose a model | |
+| 23 | Better search | Improve word search with practice questions only, one change at a time | Each change that stays raised the score, and hurt neither project | | Done |
+| 24 | First real AI test | Our agent against Claude Code alone | Both have a score, time and cost | Log in, choose a model | Next |
 | 25 | MCP server | Give Claude Code our map as tools | We know if Claude Code gets better with our map | | |
 | 26 | API and tool calls | An adapter with the user's own key, and the provider's own tool calls | Same answers in the same shape, and cost is measured | Create an API key | |
 | 27 | Safe for others | Find secrets before sending code, set a cost limit, test on a very large project | A security review finds nothing serious | | |
@@ -285,6 +285,38 @@ The same word search, unchanged, on the 10 practice questions of each project:
 - Generated client code (`sdk/`) and one-time scripts take places. Some of that code exists twice, as exact copies.
 - Long files with a lot of normal text match almost every question.
 - A good folder name counts too little. For "Find a meter by its external ID", nothing from the folder `meter/` was in the first 10.
+
+## Better order of the results (phase 23)
+
+The right files were already in the list, but too low. So we only changed the order.
+
+| Files listed | InvenTree recall: before | after | Polar recall: before | after |
+|---|---|---|---|---|
+| 5 | 40% | **53%** | 16% | **29%** |
+| 10 | 58% | 60% | 21% | **36%** |
+| 20 | 75% | 77% | 30% | 41% |
+| 50 | 89% | 91% | 51% | 58% |
+
+With 10 files, precision went from 24% to 25% on InvenTree and from 9% to 14% on Polar. Compared question by question, 5 of the 20 found more files, and none found fewer. For 3 of the 10 Polar questions, still no guess was right.
+
+**The price:** the first search in a map now takes about 0.07 s on InvenTree and 0.17 s on Polar (before: 0.05 s and 0.12 s). Repeated searches take about 0.04 s and 0.11 s (before: 0.02 s and 0.05 s). All were measured on the same laptop. Scanning and the size of the map did not change.
+
+**The rule, written before the first test:** keep a change only if the average recall of both projects rises by at least 2 points, and neither project gets worse. "Average recall" is the mean of the results with 10, 20 and 50 files. Neither project may get worse in that mean, or with 10 files.
+
+| Change, tested one at a time | InvenTree | Polar | Decision |
+|---|---|---|---|
+| A file gains from good files in its folder | +1.0 | +4.3 | **Kept** |
+| Then: separate points for words in the path | +1.0 | +6.7 | **Kept** |
+| Then: a word that the question repeats counts more | -1.7 | +7.7 | Dropped, because it hurts InvenTree |
+| Then: separate points for words in names | -2.3 or worse | -1.0 or worse | Dropped |
+| Then: leave out `scripts/` folders | 0 | 0 | Dropped, no effect |
+| Then: count "item" and "items" as one word | +2.0 | -3.7 | Dropped, because it hurts Polar |
+| More weight for the path or names inside BM25 | 0 or worse | up to +1.7 | Dropped, below 2 points |
+
+- We did not try to recognise generated code. In Polar it has no "do not edit" note, and a rule for folders named `sdk` would only fit Polar.
+- Used together, the two kept changes do not depend on one lucky number. A folder share of 0.25 or 0.5, path points from 0.75 to 1.5 times as strong, and 1 to 5 neighbours all pass the rule.
+- Folder points alone are fragile. Without path points, they passed with 3 neighbours, but not with 1 or 5.
+- **The new scores are probably too good, and we do not know by how much.** We tried 36 settings on the same 20 questions that we report here. Only the 20 final questions, used once in phase 28, can show the real gain.
 
 ## Which MCP servers and agents we need
 

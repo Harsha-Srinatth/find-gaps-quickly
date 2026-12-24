@@ -87,11 +87,6 @@ CREATE INDEX missing_imports_by_path ON missing_imports (path);
 """
 
 
-# How much a word counts in a file's path, in the names it defines, and in its code.
-# Equal, because no score has shown yet that anything else is better.
-_WORD_WEIGHTS = (1.0, 1.0, 1.0)
-
-
 class MapError(Exception):
     """The map file cannot be used. The message is written for the user."""
 
@@ -267,10 +262,9 @@ class CodeMap:
         """Files with at least one of the words, best first. A high score is good."""
         if not words:
             return []
-        weights = ", ".join(map(str, _WORD_WEIGHTS))
         rows = self._db.execute(
             # SQLite gives the best match the lowest number, so turn it around.
-            f"SELECT files.path, -bm25(words, {weights}) AS score "
+            "SELECT files.path, -bm25(words) AS score "
             "FROM words JOIN files ON files.id = words.rowid "
             "WHERE words MATCH ? ORDER BY score DESC, files.path",
             (" OR ".join(map(_quoted, words)),),
@@ -278,10 +272,18 @@ class CodeMap:
         return list(rows)
 
     def files_with_word(self, word: str) -> set[str]:
+        """Files that have the word anywhere: in the path, a name or the code."""
+        return self._files_matching(_quoted(word))
+
+    def paths_with_word(self, word: str) -> set[str]:
+        """Files that have the word in their own path."""
+        return self._files_matching(f"path : {_quoted(word)}")
+
+    def _files_matching(self, search: str) -> set[str]:
         rows = self._db.execute(
             "SELECT files.path FROM words JOIN files ON files.id = words.rowid "
             "WHERE words MATCH ?",
-            (_quoted(word),),
+            (search,),
         )
         return {path for (path,) in rows}
 

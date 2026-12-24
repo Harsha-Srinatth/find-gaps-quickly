@@ -7,12 +7,12 @@ Read this to understand the whole project. It explains each part, why it is buil
 | Part | Status |
 |---|---|
 | Mapping a Python project | Works, tested on InvenTree (746 files) and Polar (up to about 2,900 files) |
-| Word search | Works, but its accuracy depends on the project. With 10 guesses, it found on average 58% of the changed files in InvenTree, but only 21% in Polar. 24% and 9% of the guesses were right |
+| Word search | Works, but its accuracy depends on the project. With 10 guesses, it found on average 60% of the changed files in InvenTree, but only 36% in Polar. 25% and 14% of the guesses were right |
 | Following links | Tried and removed, because it made the score worse |
 | AI agent | Tested with a pretend AI only, also with random and hostile requests. It has never talked to a real one |
 | Claude Code baseline | Tested with a pretend AI only |
 
-These are practice results without a comparison, so do not say this tool is better than another. The numbers are in `plan.md`, phases 21 and 22.
+These are practice results without a comparison, so do not say this tool is better than another. The numbers are in `plan.md`, phases 21 to 23.
 
 ## From a question to an answer
 
@@ -82,6 +82,8 @@ An agent is an AI in a loop: it asks for something, our code does it, and the AI
 **Threads.** Four files are parsed at the same time. Only one thread writes to the database, so the threads cannot disturb each other.
 
 **Full-text search and BM25.** SQLite keeps an index of words, like the one at the back of a book. BM25 is a standard formula: rare words count more, and so do words that fill much of a short file. "StockItem", "stock_item" and "stock items" count as the same words. See `search/words.py`.
+
+**Path and folder points.** BM25 hardly notices a file's name when the file is long. So a word in the path gives extra points, and more when few paths have it. A file also gains half of the average score of the three best other files in its folder, because one feature often changes files that lie together. See `search/keywords.py`.
 
 **Outline.** A file's names, line numbers and connections, without its code. An AI can judge many files this way for the price of reading a few. `search/outline.py` stops before a size limit.
 
@@ -168,6 +170,7 @@ Change one thing, run the test, see it fail, then undo it.
 |---|---|---|---|
 | `cancel_futures=True` to `False` | `engine.py` | `uv run pytest tests/test_engine.py` | One test fails: files are still read after an error |
 | `if path in real` to `if True` | `ai/agent.py` | `uv run pytest tests/test_agent.py` | A file that is not in the map gets through, so a test fails |
+| `FOLDER_SHARE = 0.5` to `0` | `search/keywords.py` | `uv run pytest tests/test_search.py` | A file no longer gains from its folder, so one test fails |
 | `size + needed > max_letters` to `size > max_letters` | `search/outline.py` | `uv run pytest tests/test_search.py` | The outline goes over its limit, so tests fail |
 
 ## Settings we chose without proof
@@ -176,7 +179,6 @@ These are sensible starting points, not measured results. Change one at a time a
 
 | Setting | Value | Where |
 |---|---|---|
-| Weight of path, names and code | equal | `storage.py` |
 | Files listed without AI | 10 | `--limit` |
 | Most turns for the agent | 5 | `ai/agent.py` |
 | Most time per question | 10 minutes | `ai/agent.py` |
@@ -188,7 +190,9 @@ These are sensible starting points, not measured results. Change one at a time a
 ## Known weak points
 
 - `find` leaves out tests and numbered database migrations.
-- Word search is weak on Polar, a larger project with generated code: 21% of the changed files with 10 guesses.
+- Word search is weak on Polar, a larger project with generated code: 36% of the changed files with 10 guesses.
+- The path and folder points were chosen with the 20 practice questions, so the practice scores are probably too good. We do not know by how much.
+- "item" and "items" in one question count twice. Counting them once helped InvenTree but hurt Polar.
 - Word search misses files that use different words than the question.
 - The word index made the map about three times bigger, and a first scan about 0.7 s slower on InvenTree.
 - The baseline must stay inside its folder. `claude --restricted` promises this, but we could not test it without a login. Check it before trusting the results.
