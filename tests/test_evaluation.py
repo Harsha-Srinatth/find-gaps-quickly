@@ -1,6 +1,7 @@
 """Checks the test questions and the way their answers are found."""
 
 import json
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -21,11 +22,8 @@ from find_gaps_quickly.evaluation.history import History
 QUESTIONS = Path(__file__).parents[1] / "benchmarks" / "inventree.json"
 
 
-@pytest.fixture
-def git(tmp_path):
-    """Run Git in a small project, without using the developer's own settings."""
-    project = tmp_path / "project"
-    project.mkdir()
+def git_in(project):
+    """Run Git in this folder, without using the developer's own settings."""
 
     def run(*arguments):
         settings = ["user.name=Test", "user.email=test@example.com"]
@@ -39,17 +37,32 @@ def git(tmp_path):
             encoding="utf-8",
         ).stdout.strip()
 
-    run("init", "--quiet", "--initial-branch=main")
-    run("config", "uploadpack.allowFilter", "true")
-    run("config", "uploadpack.allowAnySHA1InWant", "true")
-    run.project = project
     return run
 
 
 @pytest.fixture
-def project(git, write):
-    """A project where feature #7 changes, adds, renames and deletes files."""
-    folder = git.project
+def git(tmp_path):
+    """Run Git in the small project of this test."""
+    return git_in(tmp_path / "project")
+
+
+@pytest.fixture
+def project(finished_project, tmp_path):
+    """A copy of the finished project that a test can change safely."""
+    return shutil.copytree(finished_project, tmp_path / "project")
+
+
+@pytest.fixture(scope="module")
+def finished_project(tmp_path_factory, write):
+    """A project where feature #7 changes, adds, renames and deletes files.
+
+    Starting Git is slow, so this is made once and then copied.
+    """
+    folder = tmp_path_factory.mktemp("finished")
+    git = git_in(folder)
+    git("init", "--quiet", "--initial-branch=main")
+    git("config", "uploadpack.allowFilter", "true")
+    git("config", "uploadpack.allowAnySHA1InWant", "true")
     write(folder / "shop/cart.py", "total = 1\n")
     write(folder / "shop/old.py", "a = 1\nb = 2\nc = 3\n")
     write(folder / "shop/gone.py", "gone = True\n")
@@ -149,10 +162,13 @@ def test_unknown_or_repeated_feature_is_an_error(git, project, write, tmp_path):
 
 
 def test_first_commit_has_no_code_before_it(git, write, tmp_path):
-    write(git.project / "app.py")
+    folder = tmp_path / "project"
+    write(folder / "app.py")
+    git("init", "--quiet", "--initial-branch=main")
+    git("config", "uploadpack.allowFilter", "true")
     git("add", "-A")
     git("commit", "--quiet", "-m", "Start (#1)")
-    history = History.download(git.project.as_uri(), tmp_path / "history.git")
+    history = History.download(folder.as_uri(), tmp_path / "history.git")
 
     with pytest.raises(BenchmarkError, match="no code from before #1"):
         history.find_answers([1])

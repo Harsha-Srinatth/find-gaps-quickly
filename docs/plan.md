@@ -67,9 +67,9 @@ Each phase is one big task. It ends with tests, a review and its own commit.
 |---|---|---|---|---|---|
 | 9 | Test questions | One open-source repo, and 20 real features already added to it | Each has a description, the code from before, and the files that changed | No | Done |
 | 10 | Scoring | Recall, precision, time and cost | Scores match examples worked out by hand | No | Done |
-| 11 | Agent team and setup | Claude Code agents that build, review and check, one command for all checks, and the same checks on GitHub | An agent reviews a real change, and the checks pass on a clean computer | No | Next |
-| 12 | Speed | Measure scanning, then remove repeated work | A scan with no changes is clearly faster, and finds the same facts | No | |
-| 13 | Keyword search | Rank files by matching words, using SQLite's built-in search | We have a first real score | No | |
+| 11 | Agent team and setup | Claude Code agents that build, review and check, one command for all checks, and the same checks on GitHub | An agent reviews a real change, and the checks pass on a clean computer | No | Done |
+| 12 | Speed | Measure scanning, then remove repeated work | A scan with no changes is clearly faster, and finds the same facts | No | Done |
+| 13 | Keyword search | Rank files by matching words, using SQLite's built-in search | We have a first real score | No | Next |
 | 14 | Follow the links | Add files connected to the best matches | We know if it raises the score, and drop it if not | No | |
 | 15 | Context pack | A short outline of the best files that fits a size limit | It never goes over the limit, and says what it left out | No | |
 | 16 | AI adapter | One `ask` function that hides which AI is used | It handles answers, errors and limits, tested without using AI | A little | |
@@ -96,6 +96,30 @@ There are two kinds of agents. Do not mix them up.
 | `accuracy-checker` | Scores the practice questions before and after a change | No | 13 |
 
 `.claude/settings.json` blocks Claude Code from opening the answers file. This stops accidents, but it is not a perfect lock: a script can still read the file.
+
+## Speed (phase 12)
+
+Measured on 24 December 2026 with the old InvenTree code in `before/13509` (746 Python files, 208,000 lines). Each number is the middle of 5 runs on one Windows laptop, so yours will differ.
+
+| | Before | After |
+|---|---|---|
+| First scan | 2.57 s | 1.90 s |
+| Scan with no changes | 0.77 s | 0.32 s |
+
+All saved facts were identical before and after. What made the difference:
+
+- Files are read on 4 threads. With 8 it was no faster.
+- Links are only rebuilt when a file or the Python version changed.
+- Each path is checked once instead of once per fact.
+- SQLite counts the totals, instead of Python loading every fact.
+
+Tried and rejected: running tests in parallel with `pytest-xdist` was not faster, because starting Git is the slow part.
+
+Measure it yourself:
+
+```
+uv run python -m find_gaps_quickly.evaluation speed path/to/project
+```
 
 ## Keeping the test fair
 

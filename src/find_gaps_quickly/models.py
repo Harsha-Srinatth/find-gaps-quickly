@@ -6,6 +6,7 @@ data, so this file must not read files, parse code or use the database.
 
 from dataclasses import dataclass
 from enum import StrEnum
+from functools import lru_cache
 from pathlib import PurePosixPath, PureWindowsPath
 
 
@@ -104,6 +105,8 @@ class SkippedPath:
     reason: str
 
 
+# Every fact carries a path, so one path is checked many times. Remember the good ones.
+@lru_cache(maxsize=100_000)
 def _check_repo_path(path: str) -> None:
     """Allow only one spelling of each path, and only inside the repository.
 

@@ -41,8 +41,8 @@ class LanguageReader(Protocol):
 
     language: str
     extensions: frozenset[str]
-    # Increase this when the reader finds different facts in the same code,
-    # so files that were already saved are read again.
+    # Increase this when read() or link() finds different facts in the same code,
+    # so files that were already saved are read and connected again.
     version: int
 
     def read(self, path: str, code: bytes) -> FileFacts:

@@ -1,7 +1,12 @@
 """Checks that the map follows the repository and only repeats needed work."""
 
+import sys
+import time
+from types import SimpleNamespace
+
 import pytest
 
+from find_gaps_quickly import engine
 from find_gaps_quickly.engine import UpdateReport, update_map
 from find_gaps_quickly.languages.python import PythonReader
 from find_gaps_quickly.storage import CodeMap, MapError
@@ -168,3 +173,79 @@ def test_updating_again_does_not_save_anything_twice(repo, code_map, write):
 
     assert (links(code_map), missing(code_map)) == before
     assert missing(code_map) == [("old.py:1", "shop.gone")]
+
+
+def test_files_are_not_connected_again_when_nothing_changed(
+    repo, code_map, monkeypatch
+):
+    update_map(repo, code_map)
+    before = links(code_map)
+
+    def must_not_run(*_):
+        raise AssertionError("the files were connected again")
+
+    monkeypatch.setattr(PythonReader, "link", must_not_run)
+    update_map(repo, code_map)
+
+    assert links(code_map) == before != []
+
+
+def test_files_are_connected_again_after_a_python_upgrade(
+    repo, code_map, monkeypatch, write
+):
+    """A newer Python can come with a module that has the same name as our file."""
+    write(repo / "basket.py")
+    write(repo / "main.py", "import basket")
+    update_map(repo, code_map)
+    assert ("main.py:1", "basket.py", "certain") in links(code_map)
+
+    monkeypatch.setattr(sys, "stdlib_module_names", frozenset({"basket"}))
+    monkeypatch.setattr(engine.sys, "version_info", SimpleNamespace(major=3, minor=99))
+
+    assert update_map(repo, code_map) == report(unchanged=6)
+    assert ("main.py:1", "basket.py", "unsure") in links(code_map)
+
+
+def test_an_unexpected_error_keeps_the_old_map(repo, code_map, monkeypatch, write):
+    update_map(repo, code_map)
+    before = (code_map.fingerprints(), links(code_map))
+    write(repo / "app.py", "changed = True")  # read and saved before the error
+    write(repo / "shop/payments.py", "changed = True")
+    real_read = PythonReader.read
+
+    def broken_read(reader, path, code):
+        if path == "shop/payments.py":
+            raise RuntimeError("a mistake in the reader")
+        return real_read(reader, path, code)
+
+    monkeypatch.setattr(PythonReader, "read", broken_read)
+
+    with pytest.raises(RuntimeError, match="a mistake in the reader"):
+        update_map(repo, code_map)
+
+    assert (code_map.fingerprints(), links(code_map)) == before
+
+
+def test_after_an_error_the_other_files_are_not_read(
+    repo, code_map, monkeypatch, write
+):
+    for number in range(300):
+        write(repo / f"many/file_{number}.py")
+    read = []
+    real_read = PythonReader.read
+
+    def slow_read(reader, path, code):
+        read.append(path)
+        time.sleep(0.002)
+        return real_read(reader, path, code)
+
+    def broken_save(*_):
+        raise RuntimeError("the disk is full")
+
+    monkeypatch.setattr(PythonReader, "read", slow_read)
+    monkeypatch.setattr(CodeMap, "save_file", broken_save)
+
+    with pytest.raises(RuntimeError, match="the disk is full"):
+        update_map(repo, code_map)
+
+    assert len(read) < 150

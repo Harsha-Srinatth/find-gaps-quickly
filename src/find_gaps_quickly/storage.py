@@ -6,6 +6,7 @@ later should mean changing this file and nothing else.
 
 import json
 import sqlite3
+from collections import Counter
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -220,6 +221,21 @@ class CodeMap:
             "INSERT INTO skipped VALUES (?, ?)",
             [(item.path, item.reason) for item in skipped],
         )
+
+    # Counting. SQLite counts much faster than Python can load every fact.
+
+    def count_files(self) -> int:
+        return self._db.execute("SELECT COUNT(*) FROM files").fetchone()[0]
+
+    def count_symbols(self) -> Counter[SymbolKind]:
+        rows = self._db.execute("SELECT kind, COUNT(*) FROM symbols GROUP BY kind")
+        return Counter({SymbolKind(kind): count for kind, count in rows})
+
+    def count_links(self) -> Counter[Certainty]:
+        rows = self._db.execute(
+            "SELECT certainty, COUNT(*) FROM links GROUP BY certainty"
+        )
+        return Counter({Certainty(certainty): count for certainty, count in rows})
 
     # Reading
 

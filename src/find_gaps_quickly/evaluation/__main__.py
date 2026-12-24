@@ -4,6 +4,8 @@ Get the answers and old code:
     uv run python -m find_gaps_quickly.evaluation prepare benchmarks/inventree.json
 Score a file of predictions:
     uv run python -m find_gaps_quickly.evaluation score benchmarks/inventree.json FILE
+Measure how long a scan takes:
+    uv run python -m find_gaps_quickly.evaluation speed FOLDER
 """
 
 import argparse
@@ -22,6 +24,8 @@ from find_gaps_quickly.evaluation.features import (
 from find_gaps_quickly.evaluation.history import History
 from find_gaps_quickly.evaluation.score_report import score_report
 from find_gaps_quickly.evaluation.scoring import load_predictions
+from find_gaps_quickly.evaluation.speed import measure_scan
+from find_gaps_quickly.storage import MapError
 
 
 def prepare(questions_path: Path, folder: Path, address: str | None = None) -> str:
@@ -99,10 +103,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
     )
 
+    speed = commands.add_parser("speed", help="measure how long a scan takes")
+    speed.add_argument("folder", type=Path, help="the project to scan")
+    speed.add_argument("--runs", type=int, default=5, help="scans of each kind")
+    speed.set_defaults(run=lambda options: measure_scan(options.folder, options.runs))
+
     options = parser.parse_args(argv)
     try:
         print(options.run(options))
-    except (BenchmarkError, OSError) as error:
+    except (BenchmarkError, MapError, OSError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
     return 0

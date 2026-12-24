@@ -3,7 +3,7 @@
 Nothing here prints. Each function returns the text, so it is easy to test.
 """
 
-from collections import Counter, defaultdict
+from collections import defaultdict
 from collections.abc import Iterable, Sequence
 
 from find_gaps_quickly.engine import UpdateReport
@@ -125,8 +125,8 @@ def file_details(code_map: CodeMap, path: str, limit: int | None = SHORT_LIST) -
 
 
 def _totals(code_map: CodeMap) -> list[str]:
-    kinds = Counter(symbol.kind for symbol in code_map.symbols())
-    certainty = Counter(link.certainty for link in code_map.links())
+    kinds = code_map.count_symbols()
+    certainty = code_map.count_links()
     missing = len(code_map.missing_imports())
     broken = len(code_map.files_with_syntax_errors())
     problems = [
@@ -135,7 +135,7 @@ def _totals(code_map: CodeMap) -> list[str]:
         f"{_count(len(code_map.skipped()), 'path')} skipped",
     ]
     return [
-        f"Files       {len(code_map.files())}",
+        f"Files       {code_map.count_files()}",
         f"Code        {_count(kinds[SymbolKind.CLASS], 'class', 'classes')}, "
         f"{_count(kinds[SymbolKind.METHOD], 'method')}, "
         f"{_count(kinds[SymbolKind.FUNCTION], 'function')}",

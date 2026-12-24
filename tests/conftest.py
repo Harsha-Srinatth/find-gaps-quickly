@@ -18,7 +18,7 @@ def repo(tmp_path):
     )
 
 
-@pytest.fixture
+@pytest.fixture(scope="session")
 def write():
     """Create a file, and the folders it needs."""
 
