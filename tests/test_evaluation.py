@@ -273,17 +273,26 @@ def test_each_project_has_ten_questions_in_each_group(name):
     assert groups.count(Group.PRACTICE) == groups.count(Group.FINAL) == 10
 
 
-def test_inventree_questions_do_not_give_away_the_answers():
-    questions = load_questions(QUESTIONS).questions
-    answers = load_answers(answers_path(QUESTIONS))
+@pytest.mark.parametrize("name", ["inventree", "polar"])
+def test_questions_do_not_give_away_the_answers(name):
+    """Failures show only question numbers, because the answers stay secret."""
+    path = QUESTIONS.with_name(f"{name}.json")
+    questions = load_questions(path).questions
+    answers = load_answers(answers_path(path))
+    numbers = {question.pull_request for question in questions}
+    without_answer = sorted(numbers ^ answers.keys())
+    assert without_answer == []
 
-    assert answers.keys() == {question.pull_request for question in questions}
+    empty, given_away = [], []
     for question in questions:
         text = f"{question.title} {question.description}"
         answer = answers[question.pull_request]
-        assert answer.files_to_find, "nothing to predict"
-        for path in answer.changed + answer.added:
-            assert path not in text and Path(path).name not in text
+        if not answer.files_to_find:
+            empty.append(question.pull_request)
+        if any(Path(file).name in text for file in answer.changed + answer.added):
+            given_away.append(question.pull_request)
+
+    assert (empty, given_away) == ([], [])
 
 
 GIT = "git.exe" if sys.platform == "win32" else "git"
@@ -312,3 +321,20 @@ def test_missing_git_is_explained(install, tmp_path, monkeypatch):
 
     with pytest.raises(BenchmarkError, match="Git is not installed"):
         History(tmp_path).find_answers([])
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Only Windows runs .cmd files")
+def test_skips_a_git_script(install, tmp_path, monkeypatch):
+    """Windows can change our options on the way to a .cmd file."""
+    install("wrapper/git.cmd", "tools/git.exe", path=["wrapper", "tools"])
+    started = []
+
+    def run(command, **_):
+        started.append(command[0])
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr("find_gaps_quickly.evaluation.history.subprocess.run", run)
+
+    History(tmp_path).find_answers([])
+
+    assert [Path(program) for program in started] == [tmp_path / "tools" / "git.exe"]

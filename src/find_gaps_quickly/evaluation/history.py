@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 
 from find_gaps_quickly.evaluation.features import Answer, BenchmarkError
-from find_gaps_quickly.programs import programs_on_path
+from find_gaps_quickly.programs import find_program
 
 
 class History:
@@ -105,7 +105,7 @@ def _empty_part(folder: Path) -> Path:
 
 
 def _git(*arguments: str, index: Path | None = None) -> str:
-    program = next(programs_on_path("git"), None)
+    program = find_program("git")
     if program is None:
         raise BenchmarkError("Git is not installed")
     # Never stop to ask for a password: these projects are public.

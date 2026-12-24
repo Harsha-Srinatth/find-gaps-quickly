@@ -3,6 +3,7 @@
 import os
 import shutil
 from collections.abc import Iterator
+from pathlib import Path
 
 
 def programs_on_path(name: str) -> Iterator[str]:
@@ -17,3 +18,15 @@ def programs_on_path(name: str) -> Iterator[str]:
             program = shutil.which(os.path.join(folder, name))
             if program:
                 yield program
+
+
+def find_program(name: str) -> str | None:
+    """Return the full path of the first program that is safe to start.
+
+    Windows runs .cmd and .bat files through cmd.exe, which can change or cut the
+    options we pass, for example at a line break or an "&".
+    """
+    for program in programs_on_path(name):
+        if Path(program).suffix.lower() not in {".cmd", ".bat"}:
+            return program
+    return None

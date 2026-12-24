@@ -12,7 +12,7 @@ from time import perf_counter
 from typing import Any
 
 from find_gaps_quickly.ai.base import AIError, Reply, UnfinishedError
-from find_gaps_quickly.programs import programs_on_path
+from find_gaps_quickly.programs import find_program, programs_on_path
 
 
 class ClaudeCode:
@@ -101,19 +101,13 @@ class ClaudeCode:
 
 def find_claude() -> str:
     """Return the full path of the installed `claude` program."""
-    found = list(programs_on_path("claude"))
-    # Windows runs .cmd files through cmd.exe, which cuts our options at the first
-    # line break. The options that keep Claude away from files would be lost.
-    safe = [
-        program
-        for program in found
-        if Path(program).suffix.lower() not in {".cmd", ".bat"}
-    ]
-    if safe:
-        return safe[0]
-    if found:
+    program = find_program("claude")
+    if program:
+        return program
+    # With a .cmd file, the options that keep Claude away from files could be lost.
+    for unsafe in programs_on_path("claude"):
         raise AIError(
-            f"{found[0]} cannot be used safely. Install the version of Claude Code "
+            f"{unsafe} cannot be used safely. Install the version of Claude Code "
             "that has claude.exe"
         )
     raise AIError("Claude Code is not installed, so `claude` was not found")
