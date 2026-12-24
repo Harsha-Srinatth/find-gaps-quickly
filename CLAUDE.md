@@ -110,7 +110,7 @@ Accuracy is the main reason someone would choose this tool, so it must be measur
 - How many of the predicted files were correct (precision)
 - Time and model cost for each answer
 
-There is a first practice score for word search in `docs/plan.md` (phase 21), but no comparison with Claude Code yet. Do not say this tool is more accurate than others until this test shows it.
+There are practice scores for word search on two projects in `docs/plan.md` (phases 21 and 22), but no comparison with Claude Code yet. Do not say this tool is more accurate than others until this test shows it.
 
 ## Scalability
 
@@ -204,7 +204,7 @@ Decided on 23 December 2026.
 
 **How the map works:** `find-gaps-quickly scan <folder>` saves the map in `.find-gaps-quickly` in the home folder, never inside the scanned project. Increase a reader's `version` when it finds different facts, and `SCHEMA_VERSION` when the tables or the word splitting (`split_words`) change.
 
-**Accuracy test:** uses 20 real features from InvenTree (MIT licence), chosen on 23 December 2026. Never read or print the answers of the `final` group while improving the tool. The rules are in `docs/plan.md`.
+**Accuracy test:** uses 20 real features from InvenTree (MIT licence), chosen on 23 December 2026, and 20 from Polar (Apache-2.0), chosen on 24 December 2026. Report each project on its own. Never read or print the answers of the `final` group while improving the tool. The rules are in `docs/plan.md`.
 
 **Guide:** `docs/guide.md` explains every part and how to check it. Update it when a part changes.
 

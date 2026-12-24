@@ -111,7 +111,7 @@ There are two kinds of agents. Do not mix them up.
 | `speed-checker` | Measures speed before and after a change | No | 12 |
 | `accuracy-checker` | Scores the practice questions before and after a change | No | 13 |
 
-`.claude/settings.json` blocks Claude Code from opening the answers file. This stops accidents, but it is not a perfect lock: a script can still read the file.
+`.claude/settings.json` blocks Claude Code from opening the answers files. This stops accidents, but it is not a perfect lock: a script can still read them.
 
 ## Speed (phase 12)
 
@@ -141,16 +141,16 @@ uv run python -m find_gaps_quickly.evaluation speed path/to/project
 
 ## Keeping the test fair
 
-- Use 10 features for practice and 10 for the final score. Improve the tool using only the practice features.
+- From each project, use 10 features for practice and 10 for the final score. Improve the tool using only the practice features.
 - Descriptions must not name the files that changed.
 - Give the tool and Claude Code the old code without its later Git history.
 - Count new files separately, because the tool cannot find a file that does not exist yet.
 - AI models may remember famous projects ([study](https://arxiv.org/html/2506.12286v3)), so prefer recent features.
-- 20 features show a direction, not proof. The final published test needs more features and the API.
+- 40 features from two projects show a direction, not proof. Always report each project on its own.
 
 ## The test questions (phase 9)
 
-The repository is [InvenTree](https://github.com/inventree/InvenTree) (MIT licence). It was chosen because it is an active product, not a library, and has many recent features that changed several files.
+The first repository is [InvenTree](https://github.com/inventree/InvenTree) (MIT licence). It was chosen because it is an active product, not a library, and has many recent features that changed several files.
 
 - The questions were committed before the answers were looked up. A few pull request texts named files themselves, but the questions do not repeat them.
 - The split into practice and final follows a fixed rule, written in `benchmarks/inventree.json`.
@@ -163,6 +163,27 @@ Prepare the test (uses about 2.5 GB of disk space in your home folder):
 
 ```
 uv run python -m find_gaps_quickly.evaluation prepare benchmarks/inventree.json
+```
+
+## The second project (phase 22)
+
+[Polar](https://github.com/polarsource/polar) (Apache-2.0) is a billing platform. The 20 old versions have about 1,800 to 2,900 Python files, and InvenTree has about 750. We compared five projects by totals only:
+
+| Project | Usable features since August 2026 | Why, or why not |
+|---|---|---|
+| **Polar** | 380 | Few descriptions name files, and no file changes in more than 10% of the features |
+| Apache Superset | 152 | More famous, so an AI may remember it. Many descriptions name files |
+| Saleor | 18 | Too few recent features |
+| NetBox, Label Studio | 0 | Their merge titles did not fit our filter |
+
+- The 20 features come from a fixed, random-looking order, written in `benchmarks/polar.json`. Features without a real description, or that no user or staff member would notice, were skipped.
+- The descriptions were written with file names hidden, and committed before the answers were looked up.
+- Only features that changed 2 to 15 existing Python files were used, so the score says nothing about very small or very large ones.
+
+Prepare it (took 12 minutes, and uses about 3 GB):
+
+```
+uv run python -m find_gaps_quickly.evaluation prepare benchmarks/polar.json
 ```
 
 ## The scores (phase 10)
@@ -206,8 +227,8 @@ These phases turn a built tool into a proven one.
 | # | Phase | The one big task | Done when | You need to | Status |
 |---|---|---|---|---|---|
 | 21 | First score | Score word search and link following | We know if links help, and drop them if not | | Done |
-| 22 | More questions | Add features from a second open-source project | At least 40 questions, half for practice | Agree on the project | Next |
-| 23 | Better search | Improve word search with practice questions only, one change at a time | Each change that stays raised the score | | |
+| 22 | More questions | Add features from a second open-source project | At least 40 questions, half for practice | Agree on the project | Done |
+| 23 | Better search | Improve word search with practice questions only, one change at a time | Each change that stays raised the score, and hurt neither project | | Next |
 | 24 | First real AI test | Our agent against Claude Code alone | Both have a score, time and cost | Log in, choose a model | |
 | 25 | MCP server | Give Claude Code our map as tools | We know if Claude Code gets better with our map | | |
 | 26 | API and tool calls | An adapter with the user's own key, and the provider's own tool calls | Same answers in the same shape, and cost is measured | Create an API key | |
@@ -220,7 +241,7 @@ After phase 28: three AI feature suggestions, each with a before-and-after diagr
 
 ## First score (phase 21)
 
-Measured on 24 December 2026 with the 10 practice questions. Nothing was tuned before this. Recall and precision are averages, where each feature counts equally. In total, the first 10 guesses found 24 of the 47 files.
+Measured on 24 December 2026 with the 10 practice questions from InvenTree. Nothing was tuned before this. Recall and precision are averages, where each feature counts equally. In total, the first 10 guesses found 24 of the 47 files.
 
 **Word search**
 
@@ -245,6 +266,25 @@ With 10 files, it takes about 0.01 s per question and costs nothing. Without the
 - `api_version.py`. It changes with most features, but no description mentions it.
 
 10 questions are few: one question can move the average by up to 10 points.
+
+## Score on the second project (phase 22)
+
+The same word search, unchanged, on the 10 practice questions of each project:
+
+| Files listed | InvenTree recall | InvenTree precision | Polar recall | Polar precision |
+|---|---|---|---|---|
+| 5 | 40% | 34% | 16% | 14% |
+| 10 | 58% | 24% | **21%** | **9%** |
+| 20 | 75% | 16% | 30% | 7% |
+| 50 | 89% | 8% | 51% | 4% |
+
+**Main lesson:** word search is much weaker on Polar, so the InvenTree score alone looked too good. In total, the first 10 guesses found 9 of 39 files, and 6 of the 10 questions got none right. All 39 files have a matching word, but many are far down the list. An AI that picks from the best 50 could find only about half of them, so it must also be able to search by itself.
+
+**What goes wrong on Polar** (ideas for phase 23, not tested yet)
+
+- Generated client code (`sdk/`) and one-time scripts take places. Some of that code exists twice, as exact copies.
+- Long files with a lot of normal text match almost every question.
+- A good folder name counts too little. For "Find a meter by its external ID", nothing from the folder `meter/` was in the first 10.
 
 ## Which MCP servers and agents we need
 

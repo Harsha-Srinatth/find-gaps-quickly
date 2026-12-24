@@ -33,7 +33,7 @@ uv run find-gaps-quickly find path/to/project "Let users refund a payment"
 - `scan` builds the map. The next scan only analyses files that changed.
 - `show` lists the most used files, and everything you should check yourself.
 - `show --file` shows what one file contains, what it uses and what uses it.
-- `find` ranks files by words that match your description. Scan first. Tests and database migrations are left out. The results are guesses. In a first small test with 10 real features of one project, 10 guesses found on average 58% of the files that really changed, and 24% of the guesses were right.
+- `find` ranks files by words that match your description. Scan first. Tests and database migrations are left out. The results are guesses. In a small test with 10 real features from each of two projects, 10 guesses found on average 58% of the files that really changed in one project, but only 21% in the other. 24% and 9% of the guesses were right.
 - `find --ai MODEL` lets a Claude model look for the files, through Claude Code on your computer. It sends parts of your code to Anthropic, and has not been tested with a real model yet.
 - Add `--all` to `show` to see complete lists.
 

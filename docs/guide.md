@@ -6,13 +6,13 @@ Read this to understand the whole project. It explains each part, why it is buil
 
 | Part | Status |
 |---|---|
-| Mapping a Python project | Works, tested on InvenTree (746 files) |
-| Word search | Works. With 10 guesses on each of 10 practice features, it found on average 58% of the files that really changed, and 24% of the guesses were right |
+| Mapping a Python project | Works, tested on InvenTree (746 files) and Polar (up to about 2,900 files) |
+| Word search | Works, but its accuracy depends on the project. With 10 guesses, it found on average 58% of the changed files in InvenTree, but only 21% in Polar. 24% and 9% of the guesses were right |
 | Following links | Tried and removed, because it made the score worse |
 | AI agent | Tested with a pretend AI only, also with random and hostile requests. It has never talked to a real one |
 | Claude Code baseline | Tested with a pretend AI only |
 
-These are practice results without a comparison, so do not say this tool is better than another. The numbers are in `plan.md`, phase 21.
+These are practice results without a comparison, so do not say this tool is better than another. The numbers are in `plan.md`, phases 21 and 22.
 
 ## From a question to an answer
 
@@ -85,7 +85,7 @@ An agent is an AI in a loop: it asks for something, our code does it, and the AI
 
 **Outline.** A file's names, line numbers and connections, without its code. An AI can judge many files this way for the price of reading a few. `search/outline.py` stops before a size limit.
 
-**Never run a program from the scanned project.** On Windows, a search for `claude` starts in the current folder, so a project could put its own `claude.exe` there. `programs.py` only looks in the folders on your PATH, for `claude` and for `git`. We also refuse `claude.cmd`, because that would lose our safety options.
+**Never run a program from the scanned project.** On Windows, a search for `claude` starts in the current folder, so a project could put its own `claude.exe` there. `programs.py` only looks in the folders on your PATH, for `claude` and for `git`. We also skip `.cmd` files, because Windows can change or cut our options on the way to them.
 
 **Adapter.** One small file that hides which AI is used. To add an API key later, add a file next to `ai/claude_code.py` with the same `ask` function. Nothing else needs to change.
 
@@ -105,7 +105,7 @@ An agent is an AI in a loop: it asks for something, our code does it, and the AI
 | `search/` | Finds files for a feature, without AI |
 | `ai/` | The only folder that talks to an AI |
 | `evaluation/` | The accuracy test. Not part of the product |
-| `benchmarks/` | 20 real features from InvenTree, with the answers in a separate file |
+| `benchmarks/` | 20 real features each from InvenTree and Polar, with the answers in separate files |
 | `scripts/check.py` | Runs every check at the same time |
 | `.github/workflows/checks.yml` | GitHub runs the same checks on Linux and Windows |
 
@@ -133,9 +133,11 @@ uv run python -m find_gaps_quickly.evaluation score benchmarks/inventree.json pr
 
 Git ignores the `predictions` folder, so test results are not committed by accident.
 
-Claude Code is not allowed to open the answers file, so in some modes it asks you before it scores.
+Claude Code is not allowed to open the answers files, so in some modes it asks you before it scores.
 
-Do this once. It downloads InvenTree and uses about 2.5 GB in your home folder:
+There are two projects. The commands below use InvenTree. For Polar, write `benchmarks/polar.json` and choose other names for the prediction files.
+
+Do this once for each project. InvenTree uses about 2.5 GB in your home folder, and Polar about 3 GB:
 
 ```
 uv run python -m find_gaps_quickly.evaluation prepare benchmarks/inventree.json
@@ -148,7 +150,7 @@ uv run python -m find_gaps_quickly.evaluation predict benchmarks/inventree.json 
 uv run python -m find_gaps_quickly.evaluation score benchmarks/inventree.json predictions/words.json
 ```
 
-With AI. First run `claude` in a terminal and type `/login`. This uses your Claude plan, and sends InvenTree's public code to Anthropic. Use the same model for both, or the comparison is not fair:
+With AI. First run `claude` in a terminal and type `/login`. This uses your Claude plan, and sends the public code of that project to Anthropic. Use the same model for both, or the comparison is not fair:
 
 ```
 uv run python -m find_gaps_quickly.evaluation predict benchmarks/inventree.json predictions/agent.json --tool agent --model MODEL
@@ -186,6 +188,7 @@ These are sensible starting points, not measured results. Change one at a time a
 ## Known weak points
 
 - `find` leaves out tests and numbered database migrations.
+- Word search is weak on Polar, a larger project with generated code: 21% of the changed files with 10 guesses.
 - Word search misses files that use different words than the question.
 - The word index made the map about three times bigger, and a first scan about 0.7 s slower on InvenTree.
 - The baseline must stay inside its folder. `claude --restricted` promises this, but we could not test it without a login. Check it before trusting the results.

@@ -1,0 +1,383 @@
+{
+  "about": "Made by a script from Git history. Do not edit by hand, and do not show this file to a tool that is being tested.",
+  "answers": [
+    {
+      "pull_request": 18464,
+      "commit_before": "c9ebec080d646d98df8708f5409de511fd7c2cec",
+      "commit": "657975034bdd1b9098575eeecd9e277dc1c2751f",
+      "changed": [
+        "clients/apps/web/.oxlintrc.json",
+        "clients/apps/web/src/app/(main)/[organization]/portal/orders/[id]/pay/PayPage.tsx",
+        "clients/apps/web/src/components/CustomerPortal/OrderPayment/OrderPayment.tsx",
+        "clients/apps/web/src/components/CustomerPortal/OrderPayment/OrderPaymentForm.tsx",
+        "clients/apps/web/src/components/CustomerPortal/OrderPayment/useOrderPayment.test.ts",
+        "clients/apps/web/src/components/CustomerPortal/OrderPayment/useOrderPayment.ts",
+        "clients/packages/client/src/v1.ts",
+        "docs/openapi/2027-01.openapi.json",
+        "server/polar/customer_portal/schemas/order.py",
+        "server/polar/order/service.py",
+        "server/tests/order/test_service.py"
+      ],
+      "added": [
+        "clients/apps/web/src/app/(main)/[organization]/portal/orders/[id]/OrderPageShell.tsx",
+        "clients/apps/web/src/app/(main)/[organization]/portal/orders/[id]/confirmation/ConfirmationPage.tsx",
+        "clients/apps/web/src/app/(main)/[organization]/portal/orders/[id]/confirmation/page.tsx",
+        "clients/apps/web/src/components/CustomerPortal/OrderPayment/OrderPaymentAlerts.tsx",
+        "clients/apps/web/src/components/CustomerPortal/OrderPayment/OrderPaymentConfirmation.tsx",
+        "clients/apps/web/src/components/CustomerPortal/OrderPayment/useHandleOrderPaid.ts"
+      ]
+    },
+    {
+      "pull_request": 18340,
+      "commit_before": "083b7aece440832eb652425ed33dfc5fc5d2fbae",
+      "commit": "03dd3b251de1a3ed87d8b8c433efc847ced7929e",
+      "changed": [
+        "clients/packages/client/src/v1.ts",
+        "docs/openapi/2027-01.openapi.json",
+        "server/polar/customer_portal/schemas/organization.py",
+        "server/polar/customer_portal/schemas/subscription.py"
+      ],
+      "added": []
+    },
+    {
+      "pull_request": 18022,
+      "commit_before": "98f954faa7a21429713c4743d62c6e094287ed4d",
+      "commit": "1fc2b478c1c4e9f48aab49a1f4496e70a861cbc5",
+      "changed": [
+        "server/polar/event/service.py",
+        "server/polar/models/organization.py",
+        "server/tests/event/test_service.py"
+      ],
+      "added": []
+    },
+    {
+      "pull_request": 18089,
+      "commit_before": "c44a22f8b035bee7105959aaa89175d2caea659d",
+      "commit": "781fc5d2a4be4ed19ac06478ddc614e2a3ec445f",
+      "changed": [
+        "server/polar/backoffice/app.py",
+        "server/polar/backoffice/components/_layout.py",
+        "server/polar/backoffice/scripts.mjs",
+        "server/polar/backoffice/styles.css"
+      ],
+      "added": [
+        "server/polar/backoffice/command_palette/__init__.py",
+        "server/polar/backoffice/command_palette/endpoints.py",
+        "server/polar/backoffice/components/_command_palette.py",
+        "server/tests/backoffice/command_palette/__init__.py",
+        "server/tests/backoffice/command_palette/test_endpoints.py"
+      ]
+    },
+    {
+      "pull_request": 17946,
+      "commit_before": "209597de48cbbb0d1e4b82029bd8e3f3228c87cd",
+      "commit": "79ce8f1dd410b2d9525feef7c80bf37a5fa58a1c",
+      "changed": [
+        "clients/packages/client/src/v1.ts",
+        "server/polar/benefit/repository.py",
+        "server/polar/benefit/service.py",
+        "server/polar/outpost/schemas.py",
+        "server/polar/outpost/service.py",
+        "server/tests/benefit/test_service.py",
+        "server/tests/outpost/test_endpoints.py"
+      ],
+      "added": []
+    },
+    {
+      "pull_request": 18025,
+      "commit_before": "d454a276e09100bba2608814c657550ad9a25a17",
+      "commit": "a488e6e6dbe45fa8bd844aeeee3600fb3d5f0cad",
+      "changed": [
+        "server/polar/integrations/slack/client.py",
+        "server/polar/observability/invariants/service.py",
+        "server/tests/integrations/slack/test_client.py",
+        "server/tests/observability/invariants/test_service.py"
+      ],
+      "added": []
+    },
+    {
+      "pull_request": 17774,
+      "commit_before": "b3c947edddd344200adb7dd9c77fedbec654a99f",
+      "commit": "974705b7e611704b376a97716cc204bbd6744488",
+      "changed": [
+        "clients/packages/client/src/v1.ts",
+        "server/polar/merchant_migration/endpoints.py",
+        "server/polar/merchant_migration/pan_transfer.py",
+        "server/polar/merchant_migration/service.py",
+        "server/tests/merchant_migration/test_service.py"
+      ],
+      "added": []
+    },
+    {
+      "pull_request": 17596,
+      "commit_before": "649b64768a45c7ab3c0034d764fe64956b8f00be",
+      "commit": "c508d385b4b644e2cd1490e4b9d9e0f8c23eb452",
+      "changed": [
+        "clients/packages/client/src/v1.ts",
+        "docs/openapi/2027-01.openapi.json",
+        "sdk/python/polar/v2027_01/inputs.py",
+        "sdk/typescript/src/2027-01/models.ts",
+        "server/polar/checkout/schemas.py",
+        "server/polar/checkout/service.py",
+        "server/polar/integrations/stripe/utils.py",
+        "server/tests/checkout/test_service.py"
+      ],
+      "added": []
+    },
+    {
+      "pull_request": 17508,
+      "commit_before": "e3b162ced91104ab732e396a79f11d4130878887",
+      "commit": "9a0734daf6ffdda2558bc38bfaad90368d20fbc1",
+      "changed": [
+        "clients/packages/client/src/v1.ts",
+        "docs/docs.json",
+        "docs/features/disputes.mdx",
+        "docs/integrate/webhooks/events.mdx",
+        "docs/openapi/2026-04.openapi.json",
+        "docs/openapi/2026-10.openapi.json",
+        "docs/openapi/2027-01.openapi.json",
+        "server/polar/cli/fixtures.py",
+        "server/polar/dispute/schemas.py",
+        "server/polar/dispute/service.py",
+        "server/polar/models/webhook_endpoint.py",
+        "server/polar/webhook/service.py",
+        "server/polar/webhook/webhooks.py",
+        "server/tests/dispute/test_service.py",
+        "server/tests/openapi.2026-04.json",
+        "server/tests/openapi.2026-10.json"
+      ],
+      "added": []
+    },
+    {
+      "pull_request": 16921,
+      "commit_before": "2f2573133bbe3575e2e87eae9cee61067da2eca8",
+      "commit": "f2259f6616e4c87cfd913d65d182ac64fbc8c277",
+      "changed": [
+        "clients/apps/web/src/app/(main)/dashboard/[organization]/(header)/settings/migrations/CreateMigrationModal.test.tsx",
+        "clients/apps/web/src/app/(main)/dashboard/[organization]/(header)/settings/migrations/CreateMigrationModal.tsx",
+        "clients/apps/web/src/app/(main)/dashboard/[organization]/(header)/settings/migrations/ImportTaxPicker.tsx",
+        "clients/apps/web/src/app/(main)/dashboard/[organization]/(header)/settings/migrations/ImportedHandoff.tsx",
+        "clients/apps/web/src/app/(main)/dashboard/[organization]/(header)/settings/migrations/MigrationRow.tsx",
+        "clients/apps/web/src/app/(main)/dashboard/[organization]/(header)/settings/migrations/MigrationsPage.tsx",
+        "clients/apps/web/src/app/(main)/dashboard/[organization]/(header)/settings/migrations/PrecheckPanel.test.tsx",
+        "clients/apps/web/src/app/(main)/dashboard/[organization]/(header)/settings/migrations/PrecheckPanel.tsx",
+        "clients/apps/web/src/app/(main)/dashboard/[organization]/(header)/settings/migrations/[id]/MigrationDetailPage.tsx",
+        "clients/apps/web/src/app/(main)/dashboard/[organization]/(header)/settings/migrations/cards/panTransferCopy.ts",
+        "clients/apps/web/src/app/(main)/dashboard/[organization]/(header)/settings/migrations/recordFormat.ts",
+        "clients/apps/web/src/app/(main)/dashboard/[organization]/(header)/settings/migrations/review/CatalogEmptyPanel.test.tsx",
+        "clients/apps/web/src/app/(main)/dashboard/[organization]/(header)/settings/migrations/review/CatalogEmptyPanel.tsx",
+        "clients/apps/web/src/app/(main)/dashboard/[organization]/(header)/settings/migrations/review/ReviewAlerts.tsx",
+        "clients/apps/web/src/app/(main)/dashboard/[organization]/(header)/settings/migrations/review/ReviewRecordModal.tsx",
+        "clients/apps/web/src/app/(main)/dashboard/[organization]/(header)/settings/migrations/review/ReviewStatusTabs.tsx",
+        "clients/apps/web/src/app/(main)/dashboard/[organization]/(header)/settings/migrations/review/ReviewTable.tsx",
+        "clients/apps/web/src/app/(main)/dashboard/[organization]/(header)/settings/migrations/review/ReviewToolbarActions.tsx",
+        "clients/apps/web/src/app/(main)/dashboard/[organization]/(header)/settings/migrations/review/paymentMethod.ts",
+        "clients/apps/web/src/app/(main)/dashboard/[organization]/(header)/settings/migrations/review/reviewCatalog.ts",
+        "clients/apps/web/src/app/(main)/dashboard/[organization]/(header)/settings/migrations/review/reviewStatus.test.ts",
+        "clients/apps/web/src/app/(main)/dashboard/[organization]/(header)/settings/migrations/review/reviewStatus.ts",
+        "clients/apps/web/src/app/(main)/dashboard/[organization]/(header)/settings/migrations/steps.ts",
+        "clients/apps/web/src/app/(main)/dashboard/[organization]/(header)/settings/migrations/switch/SwitchRecordModal.test.tsx",
+        "clients/apps/web/src/app/(main)/dashboard/[organization]/(header)/settings/migrations/switch/SwitchRecordModal.tsx",
+        "clients/apps/web/src/app/(main)/dashboard/[organization]/(header)/settings/migrations/switch/SwitchSummary.tsx",
+        "clients/apps/web/src/app/(main)/dashboard/[organization]/(header)/settings/migrations/switch/switchCopy.ts",
+        "clients/apps/web/src/app/(main)/dashboard/[organization]/(header)/settings/migrations/switch/switchStatus.test.ts",
+        "clients/apps/web/src/app/(main)/dashboard/[organization]/(header)/settings/migrations/switch/switchStatus.ts",
+        "clients/packages/client/src/v1.ts",
+        "docs/openapi/2027-01.openapi.json",
+        "server/emails/src/types/openapi.ts",
+        "server/polar/merchant_migration/adapters/__init__.py",
+        "server/polar/merchant_migration/adapters/lemon_squeezy.py",
+        "server/polar/merchant_migration/endpoints.py",
+        "server/polar/merchant_migration/precheck.py",
+        "server/polar/merchant_migration/repository.py",
+        "server/polar/merchant_migration/schemas.py",
+        "server/polar/merchant_migration/service.py",
+        "server/polar/models/merchant_migration.py",
+        "server/polar/models/organization.py",
+        "server/polar/organization/schemas.py",
+        "server/tests/merchant_migration/test_endpoints.py",
+        "server/tests/merchant_migration/test_lemon_squeezy_adapter.py",
+        "server/tests/merchant_migration/test_service.py"
+      ],
+      "added": [
+        "clients/apps/web/src/app/(main)/dashboard/[organization]/(header)/settings/migrations/LemonSqueezyConnectForm.tsx",
+        "clients/apps/web/src/app/(main)/dashboard/[organization]/(header)/settings/migrations/SourceMark.tsx",
+        "clients/apps/web/src/app/(main)/dashboard/[organization]/(header)/settings/migrations/sources.ts"
+      ]
+    },
+    {
+      "pull_request": 16503,
+      "commit_before": "1fdf26e65f6a1d2d683a0a99bf815e645c869024",
+      "commit": "106b1dc89b9a4b7103c0146b4b7be0c87e937760",
+      "changed": [
+        "server/emails/src/emails/index.ts",
+        "server/emails/src/types/openapi.ts",
+        "server/polar/email/schemas.py",
+        "server/polar/subscription/repository.py",
+        "server/polar/subscription/service.py",
+        "server/tests/subscription/test_repository.py",
+        "server/tests/subscription/test_service.py"
+      ],
+      "added": [
+        "server/emails/src/emails/subscription_trial_payment_method_required.tsx"
+      ]
+    },
+    {
+      "pull_request": 15853,
+      "commit_before": "59ccc616f715d0b53b6bd07fb363f39701a340c4",
+      "commit": "7ea57976a1c967da3d3c94241c274ecde0b83a4d",
+      "changed": [
+        "handbook/engineering/decisions/0014-agent-auth-subject.mdx",
+        "server/polar/agent/repository.py",
+        "server/polar/agent/schemas.py",
+        "server/polar/agent/service.py",
+        "server/polar/auth/scope.py",
+        "server/polar/models/agent.py",
+        "server/polar/oauth2/constants.py",
+        "server/polar/oauth2/grants/__init__.py",
+        "server/polar/oauth2/grants/agent.py",
+        "server/polar/oauth2/grants/jwt_bearer.py",
+        "server/tests/agent/test_endpoints.py",
+        "server/tests/fixtures/random_objects.py",
+        "server/tests/oauth2/endpoints/test_well_known.py",
+        "server/tests/oauth2/grants/test_jwt_bearer.py"
+      ],
+      "added": [
+        "server/migrations/versions/2026-10-23-1000_add_agents_claim_polled_at.py",
+        "server/polar/oauth2/grants/claim.py",
+        "server/tests/oauth2/grants/test_claim.py"
+      ]
+    },
+    {
+      "pull_request": 15405,
+      "commit_before": "55b87caf9d057c3cc46873f298921c33fb05ccb8",
+      "commit": "71ea1871ce9d3e7bada94d0e1e4f66f91d1e7b59",
+      "changed": [
+        "clients/packages/client/src/v1.ts",
+        "docs/openapi/2027-01.openapi.json",
+        "server/polar/customer_meter/auth.py",
+        "server/polar/customer_meter/endpoints.py",
+        "server/polar/customer_meter/schemas.py",
+        "server/polar/customer_meter/service.py",
+        "server/polar/event/repository.py",
+        "server/tests/customer_meter/test_endpoints.py",
+        "server/tests/test_openapi.py"
+      ],
+      "added": []
+    },
+    {
+      "pull_request": 15229,
+      "commit_before": "1672778e78d2eb4b751853dc6220956822eb0c2d",
+      "commit": "32844c2263e73504362a8341df5352c308b76878",
+      "changed": [
+        "clients/packages/client/src/v1.ts",
+        "sdk/typescript/src/2027-01/errors.ts",
+        "sdk/typescript/src/2027-01/models.ts",
+        "sdk/typescript/src/2027-01/services/meters.ts",
+        "server/polar/meter/endpoints.py",
+        "server/polar/meter/service.py",
+        "server/tests/meter/test_endpoints.py"
+      ],
+      "added": []
+    },
+    {
+      "pull_request": 15208,
+      "commit_before": "6f18e66f49be95104e3a6ed7ac4d9bcb2d597a0a",
+      "commit": "5f831d0a7d65c763eadfce019fc514089b593ce1",
+      "changed": [
+        "clients/packages/client/src/v1.ts",
+        "server/polar/declarative_config/schemas.py",
+        "server/polar/declarative_config/service.py",
+        "server/polar/declarative_config/validation.py",
+        "server/tests/declarative_config/test_endpoints.py"
+      ],
+      "added": []
+    },
+    {
+      "pull_request": 14921,
+      "commit_before": "eac8e162116b5f170b30426c1bfc9fae91c92631",
+      "commit": "eb13d87373910e13941430d8ca3acb7907f6d23e",
+      "changed": [
+        "server/polar/merchant_migration/adapters/stripe.py",
+        "server/polar/merchant_migration/canonical.py",
+        "server/polar/merchant_migration/cutover.py",
+        "server/polar/subscription/service.py",
+        "server/tests/merchant_migration/_helpers.py",
+        "server/tests/merchant_migration/test_cutover.py",
+        "server/tests/merchant_migration/test_stripe_adapter.py",
+        "server/tests/subscription/test_service.py"
+      ],
+      "added": []
+    },
+    {
+      "pull_request": 14218,
+      "commit_before": "5eeee5c7e2eba14b372bc04acae031646e63d479",
+      "commit": "ed164fa39d5467c6a1960a3750257ee5c6845531",
+      "changed": [
+        "handbook/engineering/backend-development/api-versioning.mdx",
+        "server/monitoring/grafana/dashboards/api-slo.json",
+        "server/polar/middlewares.py",
+        "server/polar/observability/http_metrics.py",
+        "server/polar/observability/http_middleware.py"
+      ],
+      "added": []
+    },
+    {
+      "pull_request": 13723,
+      "commit_before": "e38f7e139a42c5dcd7743ff1d2151d0be1fcdfb3",
+      "commit": "3230e4d2231125772c76e1de6f938af103d9285e",
+      "changed": [
+        "server/polar/merchant_migration/pan_transfer.py",
+        "server/polar/merchant_migration/repository.py",
+        "server/polar/merchant_migration/service.py",
+        "server/polar/tasks.py",
+        "server/tests/merchant_migration/_helpers.py",
+        "server/tests/merchant_migration/test_service.py"
+      ],
+      "added": [
+        "server/polar/merchant_migration/tasks.py"
+      ]
+    },
+    {
+      "pull_request": 13481,
+      "commit_before": "e651547369bde8ae0cbbcfac20a8957360caeca4",
+      "commit": "9071f67728a540332762c1c659726c7addf28917",
+      "changed": [
+        "clients/packages/client/src/v1.ts",
+        "server/polar/customer/repository.py",
+        "server/polar/customer/schemas/customer.py",
+        "server/polar/customer/service.py",
+        "server/polar/customer/tasks.py",
+        "server/polar/event/repository.py",
+        "server/polar/event/service.py",
+        "server/polar/integrations/tinybird/service.py",
+        "server/tests/customer/test_repository.py",
+        "server/tests/customer/test_tasks.py",
+        "server/tests/event/test_service.py"
+      ],
+      "added": [
+        "server/scripts/backfill_customer_first_user_event_at.py",
+        "server/tests/scripts/test_backfill_customer_first_user_event_at.py"
+      ]
+    },
+    {
+      "pull_request": 13564,
+      "commit_before": "e7dccfcced0232aeb4098f407cbeb4327536c6dd",
+      "commit": "4d40634a14e60896a95fe71d33c2763d38279630",
+      "changed": [
+        "clients/packages/client/src/v1.ts",
+        "server/polar/config.py",
+        "server/polar/merchant_migration/endpoints.py",
+        "server/polar/merchant_migration/schemas.py",
+        "server/polar/merchant_migration/service.py",
+        "server/polar/models/merchant_migration.py",
+        "server/tests/merchant_migration/test_endpoints.py"
+      ],
+      "added": [
+        "server/polar/merchant_migration/errors.py",
+        "server/polar/merchant_migration/pan_transfer.py",
+        "server/tests/merchant_migration/test_pan_transfer.py"
+      ]
+    }
+  ]
+}
