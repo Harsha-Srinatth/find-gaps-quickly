@@ -1,6 +1,7 @@
 """Turns scores into text. The calculations are in scoring.py."""
 
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 
 from find_gaps_quickly.evaluation.features import (
     Answer,
@@ -10,24 +11,31 @@ from find_gaps_quickly.evaluation.features import (
 )
 from find_gaps_quickly.evaluation.scoring import (
     Prediction,
+    Score,
     average,
     easy_files,
     score,
 )
 
 
-def score_report(
-    tool: str,
+@dataclass(frozen=True)
+class GroupScores:
+    """All scores of one tool for one group of questions."""
+
+    asked: tuple[Question, ...]
+    used: tuple[Prediction, ...]
+    scores: tuple[Score, ...]
+    easy: tuple[str, ...]
+    without_easy: tuple[Score, ...]
+
+
+def score_group(
     group: Group,
     questions: Sequence[Question],
     answers: Mapping[int, Answer],
     predictions: Mapping[int, Prediction],
-) -> str:
-    """Score one group of questions.
-
-    Final questions only get totals. Seeing which files were missed would
-    let us tune the tool to them.
-    """
+) -> GroupScores:
+    """Score one group, and refuse predictions that do not fit the questions."""
     unknown = predictions.keys() - {question.pull_request for question in questions}
     if unknown:
         raise BenchmarkError(f"There is no question {_numbers(unknown)}")
@@ -38,14 +46,36 @@ def score_report(
             f"No prediction for {_numbers(missing)}. "
             "If the tool found nothing, give it an empty list of files."
         )
-
     pairs = [
         (answers[question.pull_request], predictions[question.pull_request])
         for question in asked
     ]
     easy = easy_files(answers.values())
-    scores = [item for pair in pairs if (item := score(*pair))]
-    harder = [item for pair in pairs if (item := score(*pair, leave_out=easy))]
+    return GroupScores(
+        asked=tuple(asked),
+        used=tuple(prediction for _, prediction in pairs),
+        scores=tuple(item for pair in pairs if (item := score(*pair))),
+        easy=easy,
+        without_easy=tuple(
+            item for pair in pairs if (item := score(*pair, leave_out=easy))
+        ),
+    )
+
+
+def score_report(
+    tool: str,
+    group: Group,
+    questions: Sequence[Question],
+    answers: Mapping[int, Answer],
+    predictions: Mapping[int, Prediction],
+) -> str:
+    """Show the scores of one tool.
+
+    Final questions only get totals. Seeing which files were missed would
+    let us tune the tool to them.
+    """
+    result = score_group(group, questions, answers, predictions)
+    scores = result.scores
     total = average(scores)
     found = sum(len(item.found) for item in scores)
     wrong = sum(len(item.wrong) for item in scores)
@@ -58,22 +88,17 @@ def score_report(
         f"Precision   {total.precision:.0%}  "
         f"({found} of {found + wrong} predicted files were right)",
     ]
-    if easy and harder:
-        rest = average(harder)
+    if result.easy and result.without_easy:
+        rest = average(result.without_easy)
         lines += [
             "",
-            f"Without files that most features change ({', '.join(easy)}):",
+            f"Without files that most features change ({', '.join(result.easy)}):",
             f"Recall      {rest.recall:.0%}",
             f"Precision   {rest.precision:.0%}",
         ]
-    used = [prediction for _, prediction in pairs]
-    lines += [
-        "",
-        f"Time        {_per_question([item.seconds for item in used], '{:.1f} s')}",
-        f"Cost        {_per_question([item.cost_usd for item in used], '${:.4f}')}",
-    ]
+    lines += ["", *effort(result)]
     if group is Group.PRACTICE:
-        titles = {question.pull_request: question.title for question in asked}
+        titles = {question.pull_request: question.title for question in result.asked}
         for item in scores:
             lines += [
                 "",
@@ -84,6 +109,20 @@ def score_report(
                 f"  wrong   {len(item.wrong)} files",
             ]
     return "\n".join(lines)
+
+
+def effort(result: GroupScores) -> list[str]:
+    """What the answers took, and how many questions the tool did not finish."""
+    seconds = _per_question([item.seconds for item in result.used], "{:.2f} s")
+    cost = _per_question([item.cost_usd for item in result.used], "${:.4f}")
+    lines = [f"Time        {seconds}", f"Cost        {cost}"]
+    unfinished = sum(not item.finished for item in result.used)
+    if unfinished:
+        lines.append(
+            f"Unfinished  {unfinished} of {len(result.used)}, "
+            "counted as finding no files"
+        )
+    return lines
 
 
 def _per_question(amounts: Sequence[float | None], style: str) -> str:

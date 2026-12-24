@@ -150,7 +150,7 @@ def test_command_shows_scores_worked_out_by_hand(exam, predictions, capsys):
     assert "Recall      75%  (4 of 6 files found)" in text
     assert "Precision   75%  (4 of 6 predicted files were right)" in text
     assert "change (version.py):\nRecall      67%\nPrecision   67%" in text
-    assert "Time        2.0 s per question" in text
+    assert "Time        2.00 s per question" in text
     assert "Cost        $0.5000 per question" in text
     assert "#1 Title 1\n  recall 50%, precision 50%\n  found   a.py" in text
     assert "missed  b.py" in text

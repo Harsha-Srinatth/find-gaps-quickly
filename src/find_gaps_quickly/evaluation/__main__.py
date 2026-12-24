@@ -6,6 +6,8 @@ Let a tool answer the practice questions:
     uv run python -m find_gaps_quickly.evaluation predict benchmarks/inventree.json FILE
 Score a file of predictions:
     uv run python -m find_gaps_quickly.evaluation score benchmarks/inventree.json FILE
+Compare several tools, with the baseline last:
+    uv run python -m find_gaps_quickly.evaluation compare benchmarks/inventree.json A B
 Measure how long a scan takes:
     uv run python -m find_gaps_quickly.evaluation speed FOLDER
 """
@@ -17,6 +19,7 @@ from pathlib import Path
 
 from find_gaps_quickly.ai.base import AIError
 from find_gaps_quickly.ai.claude_code import ClaudeCode
+from find_gaps_quickly.evaluation.comparison import comparison_report
 from find_gaps_quickly.evaluation.features import (
     BenchmarkError,
     Group,
@@ -80,6 +83,18 @@ def score_file(questions_path: Path, predictions_path: Path, group: Group) -> st
         load_questions(questions_path).questions,
         load_answers(answers_path(questions_path)),
         predictions,
+    )
+
+
+def compare_files(
+    questions_path: Path, predictions_paths: Sequence[Path], group: Group
+) -> str:
+    """Score several tools on the same questions, side by side."""
+    return comparison_report(
+        group,
+        load_questions(questions_path).questions,
+        load_answers(answers_path(questions_path)),
+        [load_predictions(path) for path in predictions_paths],
     )
 
 
@@ -168,7 +183,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     mark = commands.add_parser("score", help="score a file of predictions")
     mark.add_argument("questions", type=Path, help="the file with the questions")
     mark.add_argument("predictions", type=Path, help="the file with the predictions")
-    for command in (ask, mark):
+    compare = commands.add_parser("compare", help="compare several tools")
+    compare.add_argument("questions", type=Path, help="the file with the questions")
+    compare.add_argument(
+        "predictions", type=Path, nargs="+", help="one file of predictions per tool"
+    )
+    compare.set_defaults(
+        run=lambda options: compare_files(
+            options.questions, options.predictions, options.group
+        )
+    )
+
+    for command in (ask, mark, compare):
         command.add_argument(
             "--final",
             dest="group",

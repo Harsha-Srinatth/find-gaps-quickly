@@ -1,4 +1,4 @@
-"""Checks how tools answer the questions."""
+"""Checks how tools answer the questions, and how they are compared."""
 
 import json
 import shutil
@@ -274,3 +274,109 @@ def test_agent_command_uses_the_chosen_model(run, tmp_path, monkeypatch):
     assert "Sending the old code to pretend" in text
     assert read(output)["tool"] == "our agent, m"
     assert read(output)["predictions"][0]["files"] == ["app.py"]
+
+
+@pytest.fixture
+def save(tmp_path, run):
+    """Write the answers, and save predictions for questions 1 and 2."""
+    changed = {1: ["a.py", "b.py"], 2: ["c.py"], 3: ["d.py"]}
+    answers = [
+        {
+            "pull_request": number,
+            "commit_before": "a",
+            "commit": "b",
+            "changed": files,
+            "added": [],
+        }
+        for number, files in changed.items()
+    ]
+    (tmp_path / "shop-answers.json").write_text(json.dumps({"answers": answers}))
+
+    def save_predictions(name, first, second, **more):
+        predictions = [
+            {"pull_request": number, "files": files, "seconds": 2, "cost_usd": 0.5}
+            for number, files in ((1, first), (2, second))
+        ]
+        predictions[1] |= more
+        path = tmp_path / f"{name}.json"
+        path.write_text(json.dumps({"tool": name, "predictions": predictions}))
+        return path
+
+    return save_predictions
+
+
+def test_comparison_worked_out_by_hand(run, save):
+    ours = save("ours", ["a.py", "b.py"], ["x.py"])
+    baseline = save("baseline", ["a.py"], ["c.py"])
+
+    code, text = run("compare", ours, baseline)
+
+    assert code == 0
+    # Ours: recall (2/2 + 0/1) / 2. Baseline: recall (1/2 + 1/1) / 2.
+    assert "ours\n  Recall      50%\n  Precision   50%" in text
+    assert "baseline\n  Recall      75%\n  Precision   100%" in text
+    assert "ours\n  recall: better 1, worse 1, same 0" in text
+    assert "precision: better 0, worse 1, same 1" in text
+    assert "2.00 s per question" in text
+    assert "They do not prove" in text
+
+
+def test_a_tool_that_lists_everything_does_not_look_like_the_winner(run, save):
+    everything = [f"{name}.py" for name in "abcdefghij"]
+    ours = save("ours", everything, everything)
+    baseline = save("baseline", ["a.py"], ["c.py"])
+
+    _, text = run("compare", ours, baseline)
+
+    assert "recall: better 1, worse 0, same 1" in text
+    assert "precision: better 0, worse 2, same 0" in text
+
+
+def test_a_very_fast_tool_does_not_take_zero_seconds(run, save):
+    fast = save("fast", ["a.py"], ["c.py"], seconds=0.0)
+    text = run("compare", fast)[1]
+    assert "1.00 s per question" in text
+
+    path = save("faster", ["a.py"], ["c.py"])
+    data = read(path)
+    for item in data["predictions"]:
+        item["seconds"] = 0.012
+    path.write_text(json.dumps(data))
+
+    assert "0.01 s per question" in run("compare", path)[1]
+    assert "0.01 s per question" in run("score", path)[1]
+
+
+def test_the_report_says_what_was_not_equal(run, save):
+    ours = save("ours", ["a.py"], [], finished=False, cost_usd=None)
+
+    for command in ("compare", "score"):
+        text = run(command, ours)[1]
+        assert "1 of 2, counted as finding no files" in text
+        assert "not measured for 1 of 2" in text
+
+    text = run("compare", ours)[1]
+    assert "The time to make the map is not included" in text
+    assert "could read and search files, but not run commands" in text
+
+
+def test_two_files_of_the_same_tool_are_refused(run, save):
+    ours = save("ours", ["a.py"], [])
+
+    code, text = run("compare", ours, ours)
+
+    assert code == 1
+    assert "same tool name" in text
+
+
+def test_final_answers_stay_hidden_in_a_comparison(run, save, tmp_path):
+    path = save("ours", ["a.py"], [])
+    data = read(path)
+    data["predictions"].append({"pull_request": 3, "files": ["wrong.py"]})
+    path.write_text(json.dumps(data))
+
+    code, text = run("compare", path, "--final")
+
+    assert code == 0
+    assert "1 final" in text
+    assert "d.py" not in text
