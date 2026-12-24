@@ -195,12 +195,41 @@ uv run python -m find_gaps_quickly.evaluation score benchmarks/inventree.json pr
 }
 ```
 
-## If the tool does not beat Claude Code
+# Plan: phases 21 to 28
 
-Stop after phase 20 and rethink the approach before building a website.
+These phases turn a built tool into a proven one. Nothing here is built yet.
+
+**Main idea:** measure first, then improve, then make it safe for other people.
+
+**One phase at a time.** Each phase is planned, built, reviewed by an agent, tested and committed before the next one starts. A phase may take several days.
+
+| # | Phase | The one big task | Done when | You need to | Status |
+|---|---|---|---|---|---|
+| 21 | First score | Score word search and link following | We know if links help, and drop them if not | Run 3 commands | Next |
+| 22 | More questions | Add features from a second open-source project | At least 40 questions, half for practice | Agree on the project | |
+| 23 | Better search | Improve word search with practice questions only, one change at a time | Each change that stays raised the score | | |
+| 24 | First real AI test | Our agent against Claude Code alone | Both have a score, time and cost | Log in, choose a model | |
+| 25 | MCP server | Give Claude Code our map as tools | We know if Claude Code gets better with our map | | |
+| 26 | API and tool calls | An adapter with the user's own key, and the provider's own tool calls | Same answers in the same shape, and cost is measured | Create an API key | |
+| 27 | Safe for others | Find secrets before sending code, set a cost limit, test on a very large project | A security review finds nothing serious | | |
+| 28 | Final test | Score the final questions once, through the API | Results are published, good or bad | Agree on the cost | |
+
+**Stop after phase 25** if neither our agent nor the MCP server beats Claude Code alone. Then rethink the approach before building more.
+
+After phase 28: three AI feature suggestions, each with a before-and-after diagram and the affected files.
+
+## Which MCP servers and agents we need
+
+- **One MCP server, our own (phase 25).** It has three read-only tools: `search`, `outline` and `connections`. Claude Code can already read files itself. It uses the official `mcp` package, which brings 18 other packages, so it will be an optional install.
+- **No MCP servers from others.** The product only needs the code and the map. Each extra server is one more thing that could leak private code.
+- **No new helper agents now.** The five we have cover building, reviewing, speed, accuracy and documents. Phase 27 adds a `security-checker`.
+- **Tool calls by the AI** exist already, in our own loop in `ai/agent.py`. Phase 26 also tries the provider's own tool calls, and keeps the one that scores better for its cost.
+
+## Ready for production means
+
+- It beats Claude Code alone on recall in the final test, without lower precision.
+- Time and cost for each answer are published next to the accuracy.
+- No code is sent without the user knowing, and secrets are found first.
+- Every check passes on Linux and Windows, and a security review finds nothing serious.
 
 **Similar research:** [LocAgent](https://arxiv.org/html/2503.09089v1) also uses a code map and AI to find the right files.
-
-## After phase 20
-
-Three AI feature suggestions, each with a before-and-after diagram and the affected files.
