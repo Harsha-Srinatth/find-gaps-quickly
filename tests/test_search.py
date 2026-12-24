@@ -1,4 +1,4 @@
-"""Checks the word search and link following."""
+"""Checks the word search, link following and outlines."""
 
 import pytest
 
@@ -6,6 +6,7 @@ from find_gaps_quickly.engine import update_map
 from find_gaps_quickly.paths import is_migration
 from find_gaps_quickly.search.keywords import Match, rank_files
 from find_gaps_quickly.search.links import follow_links
+from find_gaps_quickly.search.outline import NAMES_PER_FILE, outline, pack
 from find_gaps_quickly.search.words import question_words, split_words
 from find_gaps_quickly.storage import CodeMap
 
@@ -150,3 +151,75 @@ def test_links_from_tests_do_not_count(project):
     code_map = project({"a.py": "", "test_a.py": "import a\nimport b", "b.py": ""})
 
     assert paths(follow_links(code_map, [match("a.py", 1)], share=0.5)) == ["a.py"]
+
+
+def test_outline_shows_names_and_connections(repo, code_map):
+    update_map(repo, code_map)
+
+    assert outline(code_map, "shop/cart.py", ("total",)) == "\n".join(
+        [
+            "shop/cart.py",
+            "  matching words: total",
+            "  line 4: class Cart",
+            "  line 5: method Cart.__init__",
+            "  line 8: method Cart.add",
+            "  line 11: method Cart.total",
+            "  used by: app.py, shop/payments.py",
+        ]
+    )
+
+
+def test_a_long_outline_keeps_the_names_that_match(project):
+    names = "\n".join(f"def step_{n}(): ..." for n in range(30))
+    code_map = project({"a.py": f"{names}\ndef send_refund(): ..."})
+
+    text = outline(code_map, "a.py", ("refund",))
+
+    assert "send_refund" in text
+    assert f"... and {31 - NAMES_PER_FILE} more names" in text
+
+
+@pytest.mark.parametrize(
+    ("word", "name"),
+    [("refunds", "send_refund"), ("allocation", "allocate"), ("ids", "find_id")],
+)
+def test_another_form_of_the_word_also_keeps_a_name(project, word, name):
+    names = "\n".join(f"def step_{n}(): ..." for n in range(30))
+    code_map = project({"a.py": f"{names}\ndef {name}(): ..."})
+
+    assert name in outline(code_map, "a.py", (word,))
+
+
+def test_an_exact_word_comes_before_a_similar_one(project):
+    names = "\n".join(f"def address_{n}(): ..." for n in range(30))
+    code_map = project({"a.py": f"{names}\ndef add(): ..."})
+
+    assert "function add\n" in outline(code_map, "a.py", ("add",))
+
+
+def test_one_clear_import_is_enough_to_be_certain(project):
+    code_map = project({"a.py": "import b\nimport_module('b')", "b.py": ""})
+
+    assert outline(code_map, "a.py") == "a.py\n  uses: b.py"
+    assert outline(code_map, "b.py") == "b.py\n  used by: a.py"
+
+
+def test_a_full_outline_leaves_nothing_out(project):
+    users = {f"user_{n}.py": "import common" for n in range(20)}
+    names = "\n".join(f"def step_{n}(): ..." for n in range(30))
+    code_map = project(users | {"common.py": names})
+
+    assert "and 14 more" in outline(code_map, "common.py")
+    assert "more" not in outline(code_map, "common.py", full=True)
+
+
+@pytest.mark.parametrize("limit", [0, 10, 30, 60, 90, 100_000])
+def test_a_pack_never_goes_over_its_limit(project, limit):
+    code_map = project({f"{name}.py": f"def refund_{name}(): ..." for name in "abcd"})
+    matches = rank_files(code_map, "refund")
+
+    result = pack(code_map, matches, limit)
+
+    assert len(result.text) <= limit
+    assert [*result.included, *result.left_out] == paths(matches)
+    assert all(path in result.text for path in result.included)
