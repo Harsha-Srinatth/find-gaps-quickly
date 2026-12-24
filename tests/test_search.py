@@ -1,10 +1,11 @@
-"""Checks the word search."""
+"""Checks the word search and link following."""
 
 import pytest
 
 from find_gaps_quickly.engine import update_map
 from find_gaps_quickly.paths import is_migration
-from find_gaps_quickly.search.keywords import rank_files
+from find_gaps_quickly.search.keywords import Match, rank_files
+from find_gaps_quickly.search.links import follow_links
 from find_gaps_quickly.search.words import question_words, split_words
 from find_gaps_quickly.storage import CodeMap
 
@@ -117,3 +118,35 @@ def test_the_search_follows_changes(project, tmp_path):
 
     assert rank_files(code_map, "refund") == []
     assert paths(rank_files(code_map, "price")) == ["b.py"]
+
+
+def match(path, score):
+    return Match(path=path, score=score, words=())
+
+
+def test_a_connected_file_moves_up(project):
+    code_map = project({"a.py": "import b", "b.py": "", "c.py": ""})
+
+    # b gets half of 10, because a is its only neighbour.
+    ranked = follow_links(code_map, [match("a.py", 10), match("c.py", 4)], share=0.5)
+
+    assert [(item.path, item.score) for item in ranked] == [
+        ("a.py", 10),
+        ("b.py", 5),
+        ("c.py", 4),
+    ]
+
+
+def test_a_file_that_everything_uses_gets_little(project):
+    users = {f"user_{n}.py": "import common" for n in range(10)}
+    code_map = project(users | {"common.py": ""})
+
+    ranked = follow_links(code_map, [match("user_0.py", 10)], share=0.5)
+
+    assert ranked[-1] == match("common.py", 0.5)
+
+
+def test_links_from_tests_do_not_count(project):
+    code_map = project({"a.py": "", "test_a.py": "import a\nimport b", "b.py": ""})
+
+    assert paths(follow_links(code_map, [match("a.py", 1)], share=0.5)) == ["a.py"]
