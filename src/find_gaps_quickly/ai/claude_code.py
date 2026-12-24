@@ -78,10 +78,9 @@ class ClaudeCode:
         try:
             result = subprocess.run(
                 command,
-                input=question,
+                # As bytes, because Windows changes the line endings of text.
+                input=question.encode(),
                 capture_output=True,
-                encoding="utf-8",
-                errors="replace",
                 cwd=folder,
                 timeout=time_limit,
                 check=False,
@@ -92,7 +91,12 @@ class ClaudeCode:
             ) from error
         except OSError as error:
             raise AIError(f"Cannot start Claude Code: {error}") from error
-        return _read_reply(result.stdout, result.stderr, perf_counter() - start)
+        seconds = perf_counter() - start
+        return _read_reply(
+            result.stdout.decode(errors="replace"),
+            result.stderr.decode(errors="replace"),
+            seconds,
+        )
 
 
 def find_claude() -> str:

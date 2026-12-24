@@ -39,7 +39,9 @@ def claude(monkeypatch):
             if error:
                 raise error
             text = output if isinstance(output, str) else json.dumps(output)
-            return subprocess.CompletedProcess(command, 0, text, "some warning")
+            return subprocess.CompletedProcess(
+                command, 0, text.encode(), b"some warning"
+            )
 
         monkeypatch.setattr(claude_code.subprocess, "run", run)
         return started
@@ -71,7 +73,7 @@ def test_claude_gets_only_the_question(claude):
     assert command[command.index("--tools") + 1] == ""
     assert command[command.index("--model") + 1] == "some-model"
     assert {"--safe-mode", "--strict-mcp-config"} <= set(command)
-    assert started["input"] == "Which colour?"
+    assert started["input"] == b"Which colour?"
     assert started["folder_was_empty"]
     assert started["timeout"] == 60
 
@@ -122,6 +124,31 @@ def test_a_program_that_fails_is_explained(claude, error, message):
     # Running out of time is the only one that means "it was working on it".
     timed_out = isinstance(error, subprocess.TimeoutExpired)
     assert isinstance(problem.value, UnfinishedError) == timed_out
+
+
+def test_every_letter_reaches_a_real_program(monkeypatch):
+    """Starts Python instead of Claude, and lets it repeat what it was given."""
+    instructions = 'Line 1\nSay "hi" to 100% ^&| \\'
+    question = 'caf\u00e9 \u6570 "x"\nline 2\n'
+    repeat = (
+        "import json, sys; "
+        "given = [sys.argv[1:], sys.stdin.buffer.read().decode()]; "
+        "print(json.dumps({'structured_output': {'given': given}}))"
+    )
+    real_run = subprocess.run
+
+    def run_python(command, **options):
+        return real_run([sys.executable, "-c", repeat, *command[1:]], **options)
+
+    monkeypatch.setattr(claude_code, "find_claude", lambda: "claude")
+    monkeypatch.setattr(claude_code.subprocess, "run", run_python)
+
+    reply = ClaudeCode("some-model").ask(instructions, question, SHAPE, 60)
+
+    options, received = reply.data["given"]
+    assert received == question
+    assert options[options.index("--system-prompt") + 1] == instructions
+    assert options[options.index("--tools") + 1] == ""
 
 
 @pytest.fixture
