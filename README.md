@@ -4,7 +4,7 @@
 
 A tool that will show where an AI feature fits in an existing codebase, and which files it will affect, before anyone writes code.
 
-**What works today:** it maps a Python project. It finds the files, reads their functions, classes and imports, and shows which files depend on each other. It does not use AI yet, and nothing leaves your computer.
+**What works today:** it maps a Python project. It finds the files, reads their functions, classes and imports, and shows which files depend on each other. It can also list files that a new feature may affect. Nothing leaves your computer unless you add `--ai`.
 
 ## Set up
 
@@ -27,11 +27,14 @@ pip install .
 uv run find-gaps-quickly scan path/to/project
 uv run find-gaps-quickly show path/to/project
 uv run find-gaps-quickly show path/to/project --file shop/cart.py
+uv run find-gaps-quickly find path/to/project "Let users refund a payment"
 ```
 
 - `scan` builds the map. The next scan only analyses files that changed.
 - `show` lists the most used files, and everything you should check yourself.
 - `show --file` shows what one file contains, what it uses and what uses it.
+- `find` ranks files by words that match your description. Scan first. Tests and database migrations are left out. The results are guesses, and their accuracy has not been measured yet.
+- `find --ai MODEL` lets a Claude model look for the files, through Claude Code on your computer. It sends parts of your code to Anthropic, and has not been tested with a real model yet.
 - Add `--all` to `show` to see complete lists.
 
 Your project is only read, never changed or run. The map is saved in `.find-gaps-quickly` in your home folder. Use `--map` to save it somewhere else.
@@ -51,11 +54,10 @@ Every link between files is marked. **Certain** means there is one clear match. 
 ## Check the code
 
 ```
-uv run pytest                  # run the tests
-uv run ruff check .            # find mistakes
-uv run ruff format .           # fix the layout
+uv run python scripts/check.py  # run the tests and every other check
+uv run ruff format .            # fix the layout
 ```
 
 ## Project plan
 
-See [docs/plan.md](docs/plan.md) for the phases and the folder structure.
+See [docs/plan.md](docs/plan.md) for the phases and the folder structure, and [docs/guide.md](docs/guide.md) for how every part works.

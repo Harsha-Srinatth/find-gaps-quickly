@@ -202,9 +202,11 @@ Decided on 23 December 2026.
 - Before every commit, every check must pass: `uv run python scripts/check.py`. It runs the tests, finds mistakes, checks formatting and checks `uv.lock`. Fix formatting with `uv run ruff format .`
 - The GitHub repo is public. Never commit anything private.
 
-**How the map works:** `find-gaps-quickly scan <folder>` saves the map in `.find-gaps-quickly` in the home folder, never inside the scanned project. Increase a reader's `version` when it finds different facts, and `SCHEMA_VERSION` when the tables change.
+**How the map works:** `find-gaps-quickly scan <folder>` saves the map in `.find-gaps-quickly` in the home folder, never inside the scanned project. Increase a reader's `version` when it finds different facts, and `SCHEMA_VERSION` when the tables or the word splitting (`split_words`) change.
 
 **Accuracy test:** uses 20 real features from InvenTree (MIT licence), chosen on 23 December 2026. Never read or print the answers of the `final` group while improving the tool. The rules are in `docs/plan.md`.
+
+**Guide:** `docs/guide.md` explains every part and how to check it. Update it when a part changes.
 
 **Plan:** the phases and folder structure are in `docs/plan.md`. Work on one phase at a time and update its status there.
 

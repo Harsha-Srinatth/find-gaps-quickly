@@ -18,6 +18,9 @@ build/
 *.sqlite
 *.sqlite3
 
+# Answers of tools in the accuracy test
+/predictions/
+
 # Personal settings
 .claude/settings.local.json
 .vscode/

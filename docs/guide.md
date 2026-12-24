@@ -1,0 +1,196 @@
+# Guide: what is what
+
+Read this to understand the whole project. It explains each part, why it is built that way, and how to check it yourself.
+
+**What is proven, and what is not**
+
+| Part | Status |
+|---|---|
+| Mapping a Python project | Works, tested on InvenTree (746 files) |
+| Word search | Works. Accuracy not scored yet |
+| Following links | Works, but only in the accuracy test, until a score shows it helps |
+| AI agent | Tested with a pretend AI only, also with random and hostile requests. It has never talked to a real one |
+| Claude Code baseline | Tested with a pretend AI only |
+
+There are no accuracy results yet, so do not say this tool is better than another.
+
+## From a question to an answer
+
+```
+your project (only read, never changed)
+   │
+   ▼
+scanner.py        finds the Python files
+   ▼
+languages/        reads names and imports, and connects files
+   ▼
+storage.py        saves the map in one SQLite file, in your home folder
+   │
+   │   "Add refunds to payments"
+   ▼
+search/           ranks files by matching words
+   │
+   ├── without --ai ──► a ranked list of guesses. Nothing leaves your computer
+   │
+   └── with --ai MODEL
+          ▼
+       ai/agent.py    an AI looks around the map with read-only tools
+          ▼
+       every file it names is looked up in the map
+          ▼
+       a list of guesses, with reasons, time and cost
+```
+
+`engine.py` runs the scan steps in order. `cli.py` reads what you type, and `report.py` turns results into text.
+
+## Two kinds of agents
+
+| | Agents that help us build | The agent inside the product |
+|---|---|---|
+| Where | `.claude/agents/` | `src/find_gaps_quickly/ai/agent.py` |
+| What it is | Instructions for Claude Code | Python code |
+| Who uses it | You, while developing | Anyone who runs `find --ai` |
+| Can change files | Only `phase-builder` | Never |
+
+### Agents that help us build
+
+| Agent | Ask it to |
+|---|---|
+| `phase-builder` | Build one phase from `plan.md`, with tests |
+| `code-reviewer` | Look for bugs before a commit |
+| `speed-checker` | Compare speed before and after a change |
+| `accuracy-checker` | Compare practice scores before and after a change |
+| `guide-keeper` | Check that the documents match the code |
+
+In Claude Code, type for example: `Use the code-reviewer agent on my changes`. Each agent is one short text file, so open it and change it as you like.
+
+### The agent inside the product
+
+An agent is an AI in a loop: it asks for something, our code does it, and the AI sees the result.
+
+1. It gets the feature, and outlines of the files that match by words.
+2. It can ask for three tools: `search`, `outline` and `read`. Our code runs them. The AI never touches your computer itself.
+3. After at most 5 turns, or 10 minutes in total, it must have answered. If not, you get an error, never an empty list.
+4. Files that are not in the map are listed apart, because we cannot confirm them.
+
+**Why our own loop and not a framework?** It is one short file you can read completely, it works with any AI provider, and it needs no extra package. The downside is that everything is sent again on every turn, which costs more than a provider's own tool system might.
+
+## The main ideas
+
+**Fingerprint (hash).** A short code made from a file's content. If it is the same as last time, the file is not read again. See `engine.py`.
+
+**Threads.** Four files are parsed at the same time. Only one thread writes to the database, so the threads cannot disturb each other.
+
+**Full-text search and BM25.** SQLite keeps an index of words, like the one at the back of a book. BM25 is a standard formula: rare words count more, and so do words that fill much of a short file. "StockItem", "stock_item" and "stock items" count as the same words. See `search/words.py`.
+
+**Outline.** A file's names, line numbers and connections, without its code. An AI can judge many files this way for the price of reading a few. `search/outline.py` stops before a size limit.
+
+**Never run a program from the scanned project.** On Windows, a search for `claude` starts in the current folder, so a project could put its own `claude.exe` there. `find_claude` in `ai/claude_code.py` only looks in the folders on your PATH. It also refuses `claude.cmd`, because that would lose our safety options.
+
+**Adapter.** One small file that hides which AI is used. To add an API key later, add a file next to `ai/claude_code.py` with the same `ask` function. Nothing else needs to change.
+
+**Recall and precision.** Recall is how many of the right files were found. Precision is how many of the listed files were right. A tool that lists everything has perfect recall and terrible precision, so always look at both.
+
+## Every folder
+
+| Path | Job |
+|---|---|
+| `models.py` | The shape of each fact. Every fact has a file, a line, and "certain" or "unsure" |
+| `paths.py` | Says if a path is a test or a database migration |
+| `scanner.py` | Finds files |
+| `languages/` | One reader per language. Only Python for now |
+| `storage.py` | The only file that uses SQLite |
+| `engine.py` | Runs the scan |
+| `search/` | Finds files for a feature, without AI |
+| `ai/` | The only folder that talks to an AI |
+| `evaluation/` | The accuracy test. Not part of the product |
+| `benchmarks/` | 20 real features from InvenTree, with the answers in a separate file |
+| `scripts/check.py` | Runs every check at the same time |
+| `.github/workflows/checks.yml` | GitHub runs the same checks on Linux and Windows |
+
+## Commands
+
+For users:
+
+```
+uv run find-gaps-quickly scan path/to/project
+uv run find-gaps-quickly show path/to/project
+uv run find-gaps-quickly find path/to/project "Let users refund a payment"
+uv run find-gaps-quickly find path/to/project "Let users refund a payment" --ai MODEL
+```
+
+For developers:
+
+```
+uv run python scripts/check.py
+uv run python -m find_gaps_quickly.evaluation speed path/to/project
+uv run python -m find_gaps_quickly.evaluation predict benchmarks/inventree.json predictions/words.json
+uv run python -m find_gaps_quickly.evaluation score benchmarks/inventree.json predictions/words.json
+```
+
+## Get the first accuracy results
+
+Git ignores the `predictions` folder, so test results are not committed by accident.
+
+Run these in your own terminal. Claude Code is not allowed to open the answers, so in some modes it cannot score either.
+
+Do this once. It downloads InvenTree and uses about 2.5 GB in your home folder:
+
+```
+uv run python -m find_gaps_quickly.evaluation prepare benchmarks/inventree.json
+```
+
+Without AI, free:
+
+```
+uv run python -m find_gaps_quickly.evaluation predict benchmarks/inventree.json predictions/words.json --tool keywords
+uv run python -m find_gaps_quickly.evaluation predict benchmarks/inventree.json predictions/links.json --tool links
+uv run python -m find_gaps_quickly.evaluation compare benchmarks/inventree.json predictions/links.json predictions/words.json
+```
+
+With AI. First run `claude` in a terminal and type `/login`. This uses your Claude plan, and sends InvenTree's public code to Anthropic. Use the same model for both, or the comparison is not fair:
+
+```
+uv run python -m find_gaps_quickly.evaluation predict benchmarks/inventree.json predictions/agent.json --tool agent --model MODEL
+uv run python -m find_gaps_quickly.evaluation predict benchmarks/inventree.json predictions/claude.json --tool claude-code --model MODEL
+uv run python -m find_gaps_quickly.evaluation compare benchmarks/inventree.json predictions/words.json predictions/agent.json predictions/claude.json
+```
+
+If you reach a limit, run the same `predict` command again with `--resume`. Finished answers are kept. Without `--resume`, a file with AI answers is never overwritten. A question that runs out of time, or out of turns for our agent, counts as finding no files. Put the baseline last in `compare`, because the others are compared with it.
+
+## Check it yourself
+
+Change one thing, run the test, see it fail, then undo it.
+
+| Change | In | Then run | What should happen |
+|---|---|---|---|
+| `cancel_futures=True` to `False` | `engine.py` | `uv run pytest tests/test_engine.py` | One test fails: files are still read after an error |
+| `if path in real` to `if True` | `ai/agent.py` | `uv run pytest tests/test_agent.py` | A file that is not in the map gets through, so a test fails |
+| `size + needed > max_letters` to `size > max_letters` | `search/outline.py` | `uv run pytest tests/test_search.py` | The outline goes over its limit, so tests fail |
+
+## Settings we chose without proof
+
+These are sensible starting points, not measured results. Change one at a time and compare practice scores.
+
+| Setting | Value | Where |
+|---|---|---|
+| Weight of path, names and code | equal | `storage.py` |
+| Files listed without AI | 10 | `--limit` |
+| How much links count | 0.5 | `--share` |
+| Most turns for the agent | 5 | `ai/agent.py` |
+| Most time per question | 10 minutes | `ai/agent.py` |
+| First look for the agent | 16,000 letters | `ai/agent.py` |
+| Longest answer of one tool | 12,000 letters | `ai/agent.py` |
+| Search results, and requests per turn | 15 and 6 | `ai/agent.py` |
+| Names and links in a short outline | 12 and 6 | `search/outline.py` |
+| Best matches that share their score | 10 | `search/links.py` |
+
+## Known weak points
+
+- `find` leaves out tests and numbered database migrations.
+- Word search misses files that use different words than the question.
+- The word index made the map about three times bigger, and a first scan about 0.7 s slower on InvenTree.
+- The baseline must stay inside its folder. `claude --restricted` promises this, but we could not test it without a login. Check it before trusting the results.
+- Names such as OAuth or GitHub are split into two words, so `oauth` does not find `OAuth`.
+- `claude -p` reports an estimated cost, not your real bill.
+- With `--ai`, parts of your code are sent to Anthropic. The tool says so every time, but it does not look for passwords inside the code first.

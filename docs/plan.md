@@ -24,6 +24,7 @@ Create each file only in the phase that needs it.
 ```
 find-gaps-quickly/
 ├── docs/plan.md               phase 1
+├── docs/guide.md              phase 20  what every part is
 ├── src/find_gaps_quickly/
 │   ├── cli.py                 phase 1, finished in 8
 │   ├── models.py              phase 3   data shapes
@@ -35,17 +36,32 @@ find-gaps-quickly/
 │   ├── storage.py             phase 6   only file that uses SQLite
 │   ├── engine.py              phase 6   runs the steps in order
 │   ├── report.py              phase 8   turns the map into text
+│   ├── paths.py               phase 13  spots tests and migrations
+│   ├── search/                phase 13  finds files without AI
+│   │   ├── words.py                     splits names into words
+│   │   ├── keywords.py                  ranks files by words
+│   │   ├── links.py           phase 14  moves connected files up
+│   │   └── outline.py         phase 15  describes files in a few lines
+│   ├── ai/                    phase 16  the only folder that uses AI
+│   │   ├── base.py                      rules every provider follows
+│   │   ├── claude_code.py               asks Claude with `claude -p`
+│   │   └── agent.py           phase 17  the agent inside the product
 │   └── evaluation/            phase 9   the accuracy test
 │       ├── features.py                  questions and answers
 │       ├── history.py                   gets old code and answers from Git
 │       ├── scoring.py         phase 10  calculates the scores
 │       ├── score_report.py    phase 10  turns scores into text
-│       └── __main__.py                  the commands: prepare and score
+│       ├── speed.py           phase 12  measures scan speed
+│       ├── predict.py         phase 13  lets a tool answer the questions
+│       ├── comparison.py      phase 19  puts tools side by side
+│       └── __main__.py                  the commands
+├── .claude/agents/            phase 11  agents that help us build
+├── scripts/check.py           phase 11  runs every check
 ├── benchmarks/                phase 9   questions and answers, in two files
 └── tests/
     └── sample_repo/           phase 4   tiny fake project
 
-Later: search/, ai/, mcp/, web/
+Later: mcp/, web/
 ```
 
 ## Rules that keep it easy to grow
@@ -69,14 +85,14 @@ Each phase is one big task. It ends with tests, a review and its own commit.
 | 10 | Scoring | Recall, precision, time and cost | Scores match examples worked out by hand | No | Done |
 | 11 | Agent team and setup | Claude Code agents that build, review and check, one command for all checks, and the same checks on GitHub | An agent reviews a real change, and the checks pass on a clean computer | No | Done |
 | 12 | Speed | Measure scanning, then remove repeated work | A scan with no changes is clearly faster, and finds the same facts | No | Done |
-| 13 | Keyword search | Rank files by matching words, using SQLite's built-in search | We have a first real score | No | Next |
-| 14 | Follow the links | Add files connected to the best matches | We know if it raises the score, and drop it if not | No | |
-| 15 | Context pack | A short outline of the best files that fits a size limit | It never goes over the limit, and says what it left out | No | |
-| 16 | AI adapter | One `ask` function that hides which AI is used | It handles answers, errors and limits, tested without using AI | A little | |
-| 17 | File-finding agent | An AI that uses read-only tools to search the map, then names files | Every file it names really exists, tested with a pretend AI | For real scores | |
-| 18 | Claude Code baseline | The same questions to Claude Code alone | Same questions, code and scoring | For real scores | |
-| 19 | Comparison | One report of all results, good or bad | We can decide what to do next | No | |
-| 20 | Complete guide | What every part is, how it works and how to check it | A new reader can follow it, and every command in it works | No | |
+| 13 | Keyword search | Rank files by matching words, using SQLite's built-in search | We have a first real score | No | Built, not scored |
+| 14 | Follow the links | Add files connected to the best matches | We know if it raises the score, and drop it if not | No | Built, not scored |
+| 15 | Context pack | A short outline of the best files that fits a size limit | It never goes over the limit, and says what it left out | No | Done |
+| 16 | AI adapter | One `ask` function that hides which AI is used | It handles answers, errors and limits, tested without using AI | A little | Built, no real AI answer yet |
+| 17 | File-finding agent | An AI that uses read-only tools to search the map, then names files | Every file it names really exists, tested with a pretend AI | For real scores | Built, not scored |
+| 18 | Claude Code baseline | The same questions to Claude Code alone | Same questions, code and scoring | For real scores | Built, not scored |
+| 19 | Comparison | One report of all results, good or bad | We can decide what to do next | No | Built, needs the scores |
+| 20 | Complete guide | What every part is, how it works and how to check it | A new reader can follow it, and every command in it works | No | Done |
 
 New code goes in `evaluation/`, `search/` and `ai/`.
 
@@ -112,6 +128,8 @@ All saved facts were identical before and after. What made the difference:
 - Links are only rebuilt when a file or the Python version changed.
 - Each path is checked once instead of once per fact.
 - SQLite counts the totals, instead of Python loading every fact.
+
+The word search (phase 13) indexes every word, and that used up the gain on a first scan: it now takes 2.65 s. The map grew from 3.3 MB to 11.3 MB. A scan with no changes still takes 0.30 s.
 
 Tried and rejected: running tests in parallel with `pytest-xdist` was not faster, because starting Git is the slow part.
 
@@ -166,7 +184,7 @@ Score a file of predictions:
 uv run python -m find_gaps_quickly.evaluation score benchmarks/inventree.json predictions.json
 ```
 
-`--final` scores the final questions and shows only totals. Do not use it while improving the tool. The predictions file looks like this, where `seconds` and `cost_usd` may be left out:
+`--final` scores the final questions and shows only totals. Do not use it while improving the tool. The predictions file looks like this, where `seconds`, `cost_usd` and `finished` may be left out:
 
 ```json
 {
