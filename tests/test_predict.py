@@ -52,13 +52,10 @@ def read(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-@pytest.mark.parametrize("tool", ["keywords", "links"])
-def test_answers_only_practice_questions(run, tmp_path, tool):
+def test_answers_only_practice_questions(run, tmp_path):
     output = tmp_path / "out" / "predictions.json"
 
-    code, _ = run(
-        "predict", output, "--folder", tmp_path / "old", "--tool", tool, "--limit", 2
-    )
+    code, _ = run("predict", output, "--folder", tmp_path / "old", "--limit", 2)
 
     assert code == 0
     predictions = read(output)["predictions"]
@@ -111,8 +108,6 @@ def test_a_stopped_test_can_continue(questions, tmp_path):
     [
         (["--tool", "agent"], "needs --model"),
         (["--limit", "0"], "must be 1 or more"),
-        (["--tool", "links", "--share", "-1"], "must be from 0 to 1"),
-        (["--tool", "links", "--share", "nan"], "must be from 0 to 1"),
         (["--resume"], "another tool: something else"),
     ],
 )

@@ -40,7 +40,6 @@ find-gaps-quickly/
 │   ├── search/                phase 13  finds files without AI
 │   │   ├── words.py                     splits names into words
 │   │   ├── keywords.py                  ranks files by words
-│   │   ├── links.py           phase 14  moves connected files up
 │   │   └── outline.py         phase 15  describes files in a few lines
 │   ├── ai/                    phase 16  the only folder that uses AI
 │   │   ├── base.py                      rules every provider follows
@@ -85,8 +84,8 @@ Each phase is one big task. It ends with tests, a review and its own commit.
 | 10 | Scoring | Recall, precision, time and cost | Scores match examples worked out by hand | No | Done |
 | 11 | Agent team and setup | Claude Code agents that build, review and check, one command for all checks, and the same checks on GitHub | An agent reviews a real change, and the checks pass on a clean computer | No | Done |
 | 12 | Speed | Measure scanning, then remove repeated work | A scan with no changes is clearly faster, and finds the same facts | No | Done |
-| 13 | Keyword search | Rank files by matching words, using SQLite's built-in search | We have a first real score | No | Built, not scored |
-| 14 | Follow the links | Add files connected to the best matches | We know if it raises the score, and drop it if not | No | Built, not scored |
+| 13 | Keyword search | Rank files by matching words, using SQLite's built-in search | We have a first real score | No | Done |
+| 14 | Follow the links | Add files connected to the best matches | We know if it raises the score, and drop it if not | No | Done, dropped in phase 21 |
 | 15 | Context pack | A short outline of the best files that fits a size limit | It never goes over the limit, and says what it left out | No | Done |
 | 16 | AI adapter | One `ask` function that hides which AI is used | It handles answers, errors and limits, tested without using AI | A little | Built, no real AI answer yet |
 | 17 | File-finding agent | An AI that uses read-only tools to search the map, then names files | Every file it names really exists, tested with a pretend AI | For real scores | Built, not scored |
@@ -197,7 +196,7 @@ uv run python -m find_gaps_quickly.evaluation score benchmarks/inventree.json pr
 
 # Plan: phases 21 to 28
 
-These phases turn a built tool into a proven one. Nothing here is built yet.
+These phases turn a built tool into a proven one.
 
 **Main idea:** measure first, then improve, then make it safe for other people.
 
@@ -205,8 +204,8 @@ These phases turn a built tool into a proven one. Nothing here is built yet.
 
 | # | Phase | The one big task | Done when | You need to | Status |
 |---|---|---|---|---|---|
-| 21 | First score | Score word search and link following | We know if links help, and drop them if not | Run 3 commands | Next |
-| 22 | More questions | Add features from a second open-source project | At least 40 questions, half for practice | Agree on the project | |
+| 21 | First score | Score word search and link following | We know if links help, and drop them if not | | Done |
+| 22 | More questions | Add features from a second open-source project | At least 40 questions, half for practice | Agree on the project | Next |
 | 23 | Better search | Improve word search with practice questions only, one change at a time | Each change that stays raised the score | | |
 | 24 | First real AI test | Our agent against Claude Code alone | Both have a score, time and cost | Log in, choose a model | |
 | 25 | MCP server | Give Claude Code our map as tools | We know if Claude Code gets better with our map | | |
@@ -217,6 +216,34 @@ These phases turn a built tool into a proven one. Nothing here is built yet.
 **Stop after phase 25** if neither our agent nor the MCP server beats Claude Code alone. Then rethink the approach before building more.
 
 After phase 28: three AI feature suggestions, each with a before-and-after diagram and the affected files.
+
+## First score (phase 21)
+
+Measured on 24 December 2026 with the 10 practice questions. Nothing was tuned before this. Recall and precision are averages, where each feature counts equally. In total, the first 10 guesses found 24 of the 47 files.
+
+**Word search**
+
+| Files listed | Recall | Precision |
+|---|---|---|
+| 5 | 40% | 34% |
+| 10 | 58% | 24% |
+| 20 | 75% | 16% |
+| 50 | 89% | 8% |
+| all with a matching word (about 270) | 100% | 2% |
+
+**Main lesson:** the right files are in the list, but in the wrong order. An AI that picks from the best 50 could find up to 89%. Our agent first sees only the best 12 to 20 files, and must search for the rest itself. Phases 23 and 24 should test whether showing more files, with shorter outlines, helps.
+
+With 10 files, it takes about 0.01 s per question and costs nothing. Without the easy file `api_version.py`, recall is 66% and precision 22%.
+
+**Link following made it worse, so it was removed.** We tried the weights 0.05, 0.1, 0.25 and 0.5 with 5, 10 and 20 files, which is 12 settings. Compared with plain word search on these 10 questions, 8 were worse, 3 the same, and 1 better by a single question. Connected files are often related, but do not have to change. The outlines still show connections to the AI, because it can judge them. The old code is in Git, in commit `f48a7ed`.
+
+**What word search misses**
+
+- Features described with general words, such as "server" and "add". For #12698 it found 0 of 6 files. All 6 were in the full list, but three of them only at places 15, 18 and 27, and the rest lower.
+- Features that touch many small places. #12842 found 2 of 9 files.
+- `api_version.py`. It changes with most features, but no description mentions it.
+
+10 questions are few: one question can move the average by up to 10 points.
 
 ## Which MCP servers and agents we need
 

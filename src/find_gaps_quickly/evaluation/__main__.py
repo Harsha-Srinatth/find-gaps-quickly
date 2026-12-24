@@ -34,7 +34,6 @@ from find_gaps_quickly.evaluation.predict import (
     agent_tool,
     claude_code_tool,
     keyword_tool,
-    link_tool,
     predict,
 )
 from find_gaps_quickly.evaluation.score_report import score_report
@@ -101,8 +100,6 @@ def compare_files(
 def _predict(options: argparse.Namespace) -> str:
     if options.limit < 1:
         raise BenchmarkError("--limit must be 1 or more")
-    if not 0 <= options.share <= 1:
-        raise BenchmarkError("--share must be from 0 to 1")
     name, tool = _choose_tool(options)
     if options.output.exists() and not options.resume:
         # Only free answers of this same tool may be replaced.
@@ -129,9 +126,6 @@ def _choose_tool(options: argparse.Namespace) -> tuple[str, Tool]:
     """The name says which settings were used, so results are never mixed up."""
     if options.tool == "keywords":
         return f"keywords, {options.limit} files", keyword_tool(options.limit)
-    if options.tool == "links":
-        name = f"keywords and links ({options.share}), {options.limit} files"
-        return name, link_tool(options.limit, options.share)
     if not options.model:
         raise BenchmarkError(f"--tool {options.tool} needs --model")
     model = ClaudeCode(options.model)
@@ -156,19 +150,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     ask.add_argument("output", type=Path, help="where to save the predictions")
     ask.add_argument(
         "--tool",
-        choices=["keywords", "links", *AI_TOOLS],
+        choices=["keywords", *AI_TOOLS],
         default="keywords",
         help="which tool answers. The last two use AI",
     )
     ask.add_argument("--model", help="the AI model, for the tools that use AI")
     ask.add_argument(
         "--limit", type=int, default=10, help="files per question, without AI"
-    )
-    ask.add_argument(
-        "--share",
-        type=float,
-        default=0.5,
-        help="how much links count, for --tool links",
     )
     ask.add_argument(
         "--resume", action="store_true", help="keep the answers already in the file"

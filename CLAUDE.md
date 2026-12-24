@@ -110,7 +110,7 @@ Accuracy is the main reason someone would choose this tool, so it must be measur
 - How many of the predicted files were correct (precision)
 - Time and model cost for each answer
 
-There are no results yet. Do not say this tool is more accurate than others until this test shows it.
+There is a first practice score for word search in `docs/plan.md` (phase 21), but no comparison with Claude Code yet. Do not say this tool is more accurate than others until this test shows it.
 
 ## Scalability
 

@@ -25,7 +25,6 @@ from find_gaps_quickly.evaluation.features import (
 )
 from find_gaps_quickly.evaluation.scoring import Prediction, load_predictions
 from find_gaps_quickly.search.keywords import rank_files
-from find_gaps_quickly.search.links import follow_links
 from find_gaps_quickly.storage import CodeMap
 
 
@@ -61,16 +60,6 @@ def keyword_tool(limit: int) -> Tool:
     def find(code_map: CodeMap, _: Path, feature: str) -> Found:
         matches = rank_files(code_map, feature)[:limit]
         return Found(files=tuple(match.path for match in matches), cost_usd=0)
-
-    return find
-
-
-def link_tool(limit: int, share: float) -> Tool:
-    """Keyword search, then files connected to the best matches move up."""
-
-    def find(code_map: CodeMap, _: Path, feature: str) -> Found:
-        matches = follow_links(code_map, rank_files(code_map, feature), share)
-        return Found(files=tuple(match.path for match in matches[:limit]), cost_usd=0)
 
     return find
 

@@ -7,12 +7,12 @@ Read this to understand the whole project. It explains each part, why it is buil
 | Part | Status |
 |---|---|
 | Mapping a Python project | Works, tested on InvenTree (746 files) |
-| Word search | Works. Accuracy not scored yet |
-| Following links | Works, but only in the accuracy test, until a score shows it helps |
+| Word search | Works. With 10 guesses on each of 10 practice features, it found on average 58% of the files that really changed, and 24% of the guesses were right |
+| Following links | Tried and removed, because it made the score worse |
 | AI agent | Tested with a pretend AI only, also with random and hostile requests. It has never talked to a real one |
 | Claude Code baseline | Tested with a pretend AI only |
 
-There are no accuracy results yet, so do not say this tool is better than another.
+These are practice results without a comparison, so do not say this tool is better than another. The numbers are in `plan.md`, phase 21.
 
 ## From a question to an answer
 
@@ -128,11 +128,11 @@ uv run python -m find_gaps_quickly.evaluation predict benchmarks/inventree.json 
 uv run python -m find_gaps_quickly.evaluation score benchmarks/inventree.json predictions/words.json
 ```
 
-## Get the first accuracy results
+## Measure the accuracy
 
 Git ignores the `predictions` folder, so test results are not committed by accident.
 
-Run these in your own terminal. Claude Code is not allowed to open the answers, so in some modes it cannot score either.
+Claude Code is not allowed to open the answers file, so in some modes it asks you before it scores.
 
 Do this once. It downloads InvenTree and uses about 2.5 GB in your home folder:
 
@@ -144,8 +144,7 @@ Without AI, free:
 
 ```
 uv run python -m find_gaps_quickly.evaluation predict benchmarks/inventree.json predictions/words.json --tool keywords
-uv run python -m find_gaps_quickly.evaluation predict benchmarks/inventree.json predictions/links.json --tool links
-uv run python -m find_gaps_quickly.evaluation compare benchmarks/inventree.json predictions/links.json predictions/words.json
+uv run python -m find_gaps_quickly.evaluation score benchmarks/inventree.json predictions/words.json
 ```
 
 With AI. First run `claude` in a terminal and type `/login`. This uses your Claude plan, and sends InvenTree's public code to Anthropic. Use the same model for both, or the comparison is not fair:
@@ -176,14 +175,12 @@ These are sensible starting points, not measured results. Change one at a time a
 |---|---|---|
 | Weight of path, names and code | equal | `storage.py` |
 | Files listed without AI | 10 | `--limit` |
-| How much links count | 0.5 | `--share` |
 | Most turns for the agent | 5 | `ai/agent.py` |
 | Most time per question | 10 minutes | `ai/agent.py` |
 | First look for the agent | 16,000 letters | `ai/agent.py` |
 | Longest answer of one tool | 12,000 letters | `ai/agent.py` |
 | Search results, and requests per turn | 15 and 6 | `ai/agent.py` |
 | Names and links in a short outline | 12 and 6 | `search/outline.py` |
-| Best matches that share their score | 10 | `search/links.py` |
 
 ## Known weak points
 
