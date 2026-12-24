@@ -2,6 +2,8 @@
 
 Get the answers and old code:
     uv run python -m find_gaps_quickly.evaluation prepare benchmarks/inventree.json
+Let a tool answer the practice questions:
+    uv run python -m find_gaps_quickly.evaluation predict benchmarks/inventree.json FILE
 Score a file of predictions:
     uv run python -m find_gaps_quickly.evaluation score benchmarks/inventree.json FILE
 Measure how long a scan takes:
@@ -13,6 +15,8 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from find_gaps_quickly.ai.base import AIError
+from find_gaps_quickly.ai.claude_code import ClaudeCode
 from find_gaps_quickly.evaluation.features import (
     BenchmarkError,
     Group,
@@ -22,10 +26,20 @@ from find_gaps_quickly.evaluation.features import (
     save_answers,
 )
 from find_gaps_quickly.evaluation.history import History
+from find_gaps_quickly.evaluation.predict import (
+    Tool,
+    agent_tool,
+    claude_code_tool,
+    keyword_tool,
+    link_tool,
+    predict,
+)
 from find_gaps_quickly.evaluation.score_report import score_report
 from find_gaps_quickly.evaluation.scoring import load_predictions
 from find_gaps_quickly.evaluation.speed import measure_scan
 from find_gaps_quickly.storage import MapError
+
+AI_TOOLS = ("agent", "claude-code")
 
 
 def prepare(questions_path: Path, folder: Path, address: str | None = None) -> str:
@@ -69,6 +83,45 @@ def score_file(questions_path: Path, predictions_path: Path, group: Group) -> st
     )
 
 
+def _predict(options: argparse.Namespace) -> str:
+    if options.limit < 1:
+        raise BenchmarkError("--limit must be 1 or more")
+    if not 0 <= options.share <= 1:
+        raise BenchmarkError("--share must be from 0 to 1")
+    name, tool = _choose_tool(options)
+    if options.tool in AI_TOOLS:
+        if options.output.exists() and not options.resume:
+            raise BenchmarkError(
+                f"{options.output} already exists, and its answers used AI. "
+                "Continue it with --resume, or choose another name."
+            )
+        print(f"Sending the old code to {ClaudeCode.provider} ...", file=sys.stderr)
+    return predict(
+        options.questions,
+        options.folder,
+        options.group,
+        name,
+        tool,
+        options.output,
+        options.resume,
+    )
+
+
+def _choose_tool(options: argparse.Namespace) -> tuple[str, Tool]:
+    """The name says which settings were used, so results are never mixed up."""
+    if options.tool == "keywords":
+        return f"keywords, {options.limit} files", keyword_tool(options.limit)
+    if options.tool == "links":
+        name = f"keywords and links ({options.share}), {options.limit} files"
+        return name, link_tool(options.limit, options.share)
+    if not options.model:
+        raise BenchmarkError(f"--tool {options.tool} needs --model")
+    model = ClaudeCode(options.model)
+    if options.tool == "agent":
+        return f"our agent, {options.model}", agent_tool(model)
+    return f"Claude Code alone, {options.model}", claude_code_tool(model)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m find_gaps_quickly.evaluation",
@@ -78,25 +131,52 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     get = commands.add_parser("prepare", help="get the answers and the old code")
     get.add_argument("questions", type=Path, help="the file with the questions")
-    get.add_argument(
-        "--folder",
-        type=Path,
-        default=Path.home() / ".find-gaps-quickly" / "benchmarks",
-        help="where to save the old code (default: in your home folder)",
-    )
     get.set_defaults(run=lambda options: prepare(options.questions, options.folder))
+
+    ask = commands.add_parser("predict", help="let a tool answer the questions")
+    ask.add_argument("questions", type=Path, help="the file with the questions")
+    ask.add_argument("output", type=Path, help="where to save the predictions")
+    ask.add_argument(
+        "--tool",
+        choices=["keywords", "links", *AI_TOOLS],
+        default="keywords",
+        help="which tool answers. The last two use AI",
+    )
+    ask.add_argument("--model", help="the AI model, for the tools that use AI")
+    ask.add_argument(
+        "--limit", type=int, default=10, help="files per question, without AI"
+    )
+    ask.add_argument(
+        "--share",
+        type=float,
+        default=0.5,
+        help="how much links count, for --tool links",
+    )
+    ask.add_argument(
+        "--resume", action="store_true", help="keep the answers already in the file"
+    )
+    ask.set_defaults(run=_predict)
+
+    for command in (get, ask):
+        command.add_argument(
+            "--folder",
+            type=Path,
+            default=Path.home() / ".find-gaps-quickly" / "benchmarks",
+            help="where the old code is saved (default: in your home folder)",
+        )
 
     mark = commands.add_parser("score", help="score a file of predictions")
     mark.add_argument("questions", type=Path, help="the file with the questions")
     mark.add_argument("predictions", type=Path, help="the file with the predictions")
-    mark.add_argument(
-        "--final",
-        dest="group",
-        action="store_const",
-        const=Group.FINAL,
-        default=Group.PRACTICE,
-        help="score the final questions. Do not use this while improving a tool",
-    )
+    for command in (ask, mark):
+        command.add_argument(
+            "--final",
+            dest="group",
+            action="store_const",
+            const=Group.FINAL,
+            default=Group.PRACTICE,
+            help="use the final questions. Never do this while improving a tool",
+        )
     mark.set_defaults(
         run=lambda options: score_file(
             options.questions, options.predictions, options.group
@@ -111,7 +191,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     options = parser.parse_args(argv)
     try:
         print(options.run(options))
-    except (BenchmarkError, MapError, OSError) as error:
+    except (AIError, BenchmarkError, MapError, OSError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
     return 0

@@ -24,6 +24,8 @@ class Prediction:
     files: tuple[str, ...]
     seconds: float | None = None
     cost_usd: float | None = None
+    # False if the tool ran out of time. Then `files` is empty.
+    finished: bool = True
 
 
 @dataclass(frozen=True)
@@ -118,6 +120,7 @@ def load_predictions(path: Path) -> tuple[str, dict[int, Prediction]]:
                 files=_text_list(item["files"]),
                 seconds=_amount(item.get("seconds")),
                 cost_usd=_amount(item.get("cost_usd")),
+                finished=item.get("finished", True) is not False,
             )
             for item in data["predictions"]
         ]
