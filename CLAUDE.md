@@ -199,10 +199,7 @@ Decided on 23 December 2026.
 - Run something: `uv run <command>`
 - Add a package: `uv add <package>`, then regenerate `requirements.txt`:
   `uv export --format requirements-txt --no-hashes --no-emit-project --output-file requirements.txt`
-- Before every commit, all three must pass:
-  - Tests: `uv run pytest`
-  - Find mistakes: `uv run ruff check .`
-  - Check formatting: `uv run ruff format --check .` (fix it with `uv run ruff format .`)
+- Before every commit, every check must pass: `uv run python scripts/check.py`. It runs the tests, finds mistakes, checks formatting and checks `uv.lock`. Fix formatting with `uv run ruff format .`
 - The GitHub repo is public. Never commit anything private.
 
 **How the map works:** `find-gaps-quickly scan <folder>` saves the map in `.find-gaps-quickly` in the home folder, never inside the scanned project. Increase a reader's `version` when it finds different facts, and `SCHEMA_VERSION` when the tables change.

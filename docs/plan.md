@@ -55,24 +55,47 @@ Later: search/, ai/, mcp/, web/
 - Each language lives in its own file in `languages/`.
 - All AI calls stay in `ai/`.
 
-# Plan: phases 9 to 16
+# Plan: phases 9 to 20
 
-These phases answer the main question: can this tool predict which files a new feature will affect, better than Claude Code alone?
+These phases build a strong foundation, and the test that answers the main question: can this tool predict which files a new feature will affect, better than Claude Code alone?
 
 **Main idea:** build the accuracy test before the search. Then every improvement gets a score, and we keep only what helps.
 
-| # | Phase | What we add | Done when | Uses AI | Status |
+Each phase is one big task. It ends with tests, a review and its own commit.
+
+| # | Phase | The one big task | Done when | Uses AI | Status |
 |---|---|---|---|---|---|
 | 9 | Test questions | One open-source repo, and 20 real features already added to it | Each has a description, the code from before, and the files that changed | No | Done |
 | 10 | Scoring | Recall, precision, time and cost | Scores match examples worked out by hand | No | Done |
-| 11 | Keyword search | Ranks files by matching words, using SQLite's built-in search | We have a first real score | No | Next |
-| 12 | Follow the links | Adds files connected to the best matches | We know if it raises the score, and drop it if not | No | |
-| 13 | AI adapter | `ask_model()` using a Claude plan | It returns valid answers and handles errors and limits | A little | |
-| 14 | AI ranking | AI picks from the search results and explains why | Every file it names really exists | Yes | |
-| 15 | Claude Code baseline | The same questions to Claude Code alone | Same questions, code and scoring | Yes | |
-| 16 | Comparison | One report of all results, good or bad | We can decide what to do next | No | |
+| 11 | Agent team and setup | Claude Code agents that build, review and check, one command for all checks, and the same checks on GitHub | An agent reviews a real change, and the checks pass on a clean computer | No | Next |
+| 12 | Speed | Measure scanning, then remove repeated work | A scan with no changes is clearly faster, and finds the same facts | No | |
+| 13 | Keyword search | Rank files by matching words, using SQLite's built-in search | We have a first real score | No | |
+| 14 | Follow the links | Add files connected to the best matches | We know if it raises the score, and drop it if not | No | |
+| 15 | Context pack | A short outline of the best files that fits a size limit | It never goes over the limit, and says what it left out | No | |
+| 16 | AI adapter | One `ask` function that hides which AI is used | It handles answers, errors and limits, tested without using AI | A little | |
+| 17 | File-finding agent | An AI that uses read-only tools to search the map, then names files | Every file it names really exists, tested with a pretend AI | For real scores | |
+| 18 | Claude Code baseline | The same questions to Claude Code alone | Same questions, code and scoring | For real scores | |
+| 19 | Comparison | One report of all results, good or bad | We can decide what to do next | No | |
+| 20 | Complete guide | What every part is, how it works and how to check it | A new reader can follow it, and every command in it works | No | |
 
 New code goes in `evaluation/`, `search/` and `ai/`.
+
+## The agent team
+
+There are two kinds of agents. Do not mix them up.
+
+- **Agents that help us build** live in `.claude/agents/`. They are instructions for Claude Code and are not part of the product.
+- **The agent inside the product** (phase 17) lives in `ai/`. It answers the user's question about their code.
+
+| Agent | Job | Can edit files | From phase |
+|---|---|---|---|
+| `phase-builder` | Builds one phase, with tests | Yes | 11 |
+| `code-reviewer` | Finds bugs and broken rules before a commit | No | 11 |
+| `guide-keeper` | Checks that the documents match the code | No | 11 |
+| `speed-checker` | Measures speed before and after a change | No | 12 |
+| `accuracy-checker` | Scores the practice questions before and after a change | No | 13 |
+
+`.claude/settings.json` blocks Claude Code from opening the answers file. This stops accidents, but it is not a perfect lock: a script can still read the file.
 
 ## Keeping the test fair
 
@@ -132,10 +155,10 @@ uv run python -m find_gaps_quickly.evaluation score benchmarks/inventree.json pr
 
 ## If the tool does not beat Claude Code
 
-Stop after phase 16 and rethink the approach before building a website.
+Stop after phase 20 and rethink the approach before building a website.
 
 **Similar research:** [LocAgent](https://arxiv.org/html/2503.09089v1) also uses a code map and AI to find the right files.
 
-## After phase 16
+## After phase 20
 
 Three AI feature suggestions, each with a before-and-after diagram and the affected files.
