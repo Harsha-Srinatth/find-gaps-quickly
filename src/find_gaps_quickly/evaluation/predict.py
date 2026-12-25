@@ -110,20 +110,23 @@ def predict(
     tool: Tool,
     output: Path,
     resume: bool = False,
+    first: int | None = None,
 ) -> str:
     """Answer every question of one group. Saves after each one.
 
     `resume` keeps the answers that are already in `output`, so a stopped test
     that uses AI does not have to pay for the same answer twice. A tool that runs
     out of time found nothing, and does not get a second chance.
+    `first` asks only the first questions of the group, to keep a test small.
     """
     benchmark = load_questions(questions_path)
     # Full, so a full path in an answer can be compared with it.
     home = folder.resolve() / benchmark.repository.replace("/", "-")
-    asked = [question for question in benchmark.questions if question.group is group]
+    in_group = [q for q in benchmark.questions if q.group is group]
+    asked = in_group[:first]
     done = _earlier(output, name) if resume else {}
     if done.keys() - {question.pull_request for question in asked}:
-        raise BenchmarkError(f"{output} has answers to other questions")
+        raise BenchmarkError(f"{output} already has answers to other questions")
 
     for question in asked:
         number = question.pull_request

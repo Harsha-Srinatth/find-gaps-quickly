@@ -1,6 +1,7 @@
 """Checks how answers and problems from Claude Code are read. Never uses AI."""
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -61,6 +62,30 @@ def test_reads_the_answer_and_what_it_cost(claude):
     assert reply.cost_usd == 0.01
     assert (reply.input_tokens, reply.output_tokens) == (3210, 5)
     assert reply.seconds >= 0
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "ANTHROPIC_API_KEY",
+        "ANTHROPIC_BASE_URL",
+        "ANTHROPIC_PROFILE",
+        "CLAUDE_CODE_USE_BEDROCK",
+        "CLAUDE_EFFORT",
+        "MAX_THINKING_TOKENS",
+    ],
+)
+def test_settings_from_outside_are_not_passed_on(claude, monkeypatch, name):
+    """They could mean a real bill, another receiver, or different scores."""
+    started = claude(GOOD)
+    monkeypatch.setenv(name, "1")
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", "where the login is")
+
+    ask()
+
+    assert name not in started["env"]
+    assert started["env"]["CLAUDE_CONFIG_DIR"] == "where the login is"
+    assert started["env"]["PATH"] == os.environ["PATH"]
 
 
 def test_claude_gets_only_the_question(claude):

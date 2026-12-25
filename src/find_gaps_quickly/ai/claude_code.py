@@ -5,6 +5,7 @@ own API key, and that will be another file next to this one.
 """
 
 import json
+import os
 import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -13,6 +14,13 @@ from typing import Any
 
 from find_gaps_quickly.ai.base import AIError, Reply, UnfinishedError
 from find_gaps_quickly.programs import find_program, programs_on_path
+
+# Where Claude Code keeps the login of the plan. These settings must stay.
+_LOGIN = {
+    "CLAUDE_CONFIG_DIR",
+    "CLAUDE_SECURESTORAGE_CONFIG_DIR",
+    "CLAUDE_CODE_OAUTH_TOKEN",
+}
 
 
 class ClaudeCode:
@@ -82,6 +90,7 @@ class ClaudeCode:
                 input=question.encode(errors="replace"),
                 capture_output=True,
                 cwd=folder,
+                env=_environment(),
                 timeout=time_limit,
                 check=False,
             )
@@ -97,6 +106,21 @@ class ClaudeCode:
             result.stderr.decode(errors="replace"),
             seconds,
         )
+
+
+def _environment() -> dict[str, str]:
+    """The same settings every time, no matter where our tool was started.
+
+    An API key would be billed instead of the plan, and another address would get
+    the code. Inside Claude Code, settings such as the effort level would be passed
+    on, and that would change the scores.
+    """
+    return {
+        name: value
+        for name, value in os.environ.items()
+        if name.upper() in _LOGIN
+        or not name.upper().startswith(("ANTHROPIC", "CLAUDE", "MAX_THINKING"))
+    }
 
 
 def find_claude() -> str:

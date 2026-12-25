@@ -88,10 +88,10 @@ Each phase is one big task. It ends with tests, a review and its own commit.
 | 13 | Keyword search | Rank files by matching words, using SQLite's built-in search | We have a first real score | No | Done |
 | 14 | Follow the links | Add files connected to the best matches | We know if it raises the score, and drop it if not | No | Done, dropped in phase 21 |
 | 15 | Context pack | A short outline of the best files that fits a size limit | It never goes over the limit, and says what it left out | No | Done |
-| 16 | AI adapter | One `ask` function that hides which AI is used | It handles answers, errors and limits, tested without using AI | A little | Built, no real AI answer yet |
-| 17 | File-finding agent | An AI that uses read-only tools to search the map, then names files | Every file it names really exists, tested with a pretend AI | For real scores | Built, not scored |
-| 18 | Claude Code baseline | The same questions to Claude Code alone | Same questions, code and scoring | For real scores | Built, not scored |
-| 19 | Comparison | One report of all results, good or bad | We can decide what to do next | No | Built, needs the scores |
+| 16 | AI adapter | One `ask` function that hides which AI is used | It handles answers, errors and limits, tested without using AI | A little | Done, tested with real answers in phase 24 |
+| 17 | File-finding agent | An AI that uses read-only tools to search the map, then names files | Every file it names really exists, tested with a pretend AI | For real scores | Done, scored in phase 24 |
+| 18 | Claude Code baseline | The same questions to Claude Code alone | Same questions, code and scoring | For real scores | Done, scored in phase 24 |
+| 19 | Comparison | One report of all results, good or bad | We can decide what to do next | No | Done |
 | 20 | Complete guide | What every part is, how it works and how to check it | A new reader can follow it, and every command in it works | No | Done |
 
 New code goes in `evaluation/`, `search/` and `ai/`.
@@ -229,8 +229,8 @@ These phases turn a built tool into a proven one.
 | 21 | First score | Score word search and link following | We know if links help, and drop them if not | | Done |
 | 22 | More questions | Add features from a second open-source project | At least 40 questions, half for practice | Agree on the project | Done |
 | 23 | Better search | Improve word search with practice questions only, one change at a time | Each change that stays raised the score, and hurt neither project | | Done |
-| 24 | First real AI test | Our agent against Claude Code alone | Both have a score, time and cost | Log in, choose a model | Next |
-| 25 | MCP server | Give Claude Code our map as tools | We know if Claude Code gets better with our map | | |
+| 24 | First real AI test | Our agent against Claude Code alone | Both have a score, time and cost | Log in, choose a model | Done |
+| 25 | MCP server | Give Claude Code our map as tools | We know if Claude Code gets better with our map | | Next |
 | 26 | API and tool calls | An adapter with the user's own key, and the provider's own tool calls | Same answers in the same shape, and cost is measured | Create an API key | |
 | 27 | Safe for others | Find secrets before sending code, set a cost limit, test on a very large project | A security review finds nothing serious | | |
 | 28 | Final test | Score the final questions once, through the API | Results are published, good or bad | Agree on the cost | |
@@ -317,6 +317,29 @@ With 10 files, precision went from 24% to 25% on InvenTree and from 9% to 14% on
 - Used together, the two kept changes do not depend on one lucky number. A folder share of 0.25 or 0.5, path points from 0.75 to 1.5 times as strong, and 1 to 5 neighbours all pass the rule.
 - Folder points alone are fragile. Without path points, they passed with 3 neighbours, but not with 1 or 5.
 - **The new scores are probably too good, and we do not know by how much.** We tried 36 settings on the same 20 questions that we report here. Only the 20 final questions, used once in phase 28, can show the real gain.
+
+## First real AI test (phase 24)
+
+Measured on 25 December 2026 with Claude Opus 5.6, through `claude -p` and a Pro plan. To save usage, each tool got only the first 5 practice questions of each project.
+
+| | Files found (recall) | Right guesses (precision) | Time | Estimated cost |
+|---|---|---|---|---|
+| **InvenTree** | | | | |
+| Word search, 10 files | 76% | 32% | 0.1 s | $0 |
+| Our agent | 81% | 81% | 20 s | $0.79 |
+| Claude Code alone | 77% | 89% | 16 s | $0.21 |
+| **Polar** | | | | |
+| Word search, 10 files | 47% | 18% | 0.2 s | $0 |
+| Our agent | 98% | 59% | 27 s | $0.93 |
+| Claude Code alone | 93% | 84% | 22 s | $0.38 |
+
+Time and cost are for one question. The cost is what the API would ask. On a Pro plan it uses your limits instead.
+
+**Result: our agent does not beat Claude Code alone.** On each project it found more files in 1 of the 5 questions, and never fewer. But it named more wrong files in 6 of the 10 questions, and cost 2.5 to 4 times as much. 5 questions per project show a direction, not proof.
+
+- **Why it costs more (a guess, not tested):** our agent sends everything it has seen again on every turn. Claude Code reads code itself and can reuse what was sent before.
+- **Claude Code alone is strong.** It finds most files without a map, so a map must bring something extra: the missing files, less cost or less time.
+- **The test is fair in one more way now.** We asked Claude Code to read files outside its folder, and it was refused every time. So it cannot find the answers on the disk.
 
 ## Which MCP servers and agents we need
 

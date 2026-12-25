@@ -11,6 +11,7 @@ from find_gaps_quickly.evaluation.features import (
 from find_gaps_quickly.evaluation.score_report import (
     GroupScores,
     effort,
+    part_of_group,
     score_group,
 )
 from find_gaps_quickly.evaluation.scoring import Prediction, Score, average
@@ -28,17 +29,18 @@ def comparison_report(
     questions: Sequence[Question],
     answers: Mapping[int, Answer],
     tools: Sequence[tuple[str, Mapping[int, Prediction]]],
+    first: int | None = None,
 ) -> str:
     """Compare every tool with the last one, which should be the baseline."""
     names = [name for name, _ in tools]
     if len(set(names)) != len(names):
         raise BenchmarkError("Two files have the same tool name")
     results = [
-        (name, score_group(group, questions, answers, predictions))
+        (name, score_group(group, questions, answers, predictions, first))
         for name, predictions in tools
     ]
     count = len(results[0][1].scores)
-    lines = [f"Questions   {count} {group}"]
+    lines = [f"Questions   {count} {group}{part_of_group(results[0][1])}"]
     for name, result in results:
         total = average(result.scores)
         lines += [

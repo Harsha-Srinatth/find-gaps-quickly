@@ -23,6 +23,7 @@ class GroupScores:
     """All scores of one tool for one group of questions."""
 
     asked: tuple[Question, ...]
+    group_size: int  # more than `asked` when only the first questions are used
     used: tuple[Prediction, ...]
     scores: tuple[Score, ...]
     easy: tuple[str, ...]
@@ -34,12 +35,17 @@ def score_group(
     questions: Sequence[Question],
     answers: Mapping[int, Answer],
     predictions: Mapping[int, Prediction],
+    first: int | None = None,
 ) -> GroupScores:
-    """Score one group, and refuse predictions that do not fit the questions."""
+    """Score one group, and refuse predictions that do not fit the questions.
+
+    `first` uses only the first questions of the group, for a small test.
+    """
     unknown = predictions.keys() - {question.pull_request for question in questions}
     if unknown:
         raise BenchmarkError(f"There is no question {_numbers(unknown)}")
-    asked = [question for question in questions if question.group is group]
+    in_group = [question for question in questions if question.group is group]
+    asked = in_group[:first]
     missing = {question.pull_request for question in asked} - predictions.keys()
     if missing:
         raise BenchmarkError(
@@ -53,6 +59,7 @@ def score_group(
     easy = easy_files(answers.values())
     return GroupScores(
         asked=tuple(asked),
+        group_size=len(in_group),
         used=tuple(prediction for _, prediction in pairs),
         scores=tuple(item for pair in pairs if (item := score(*pair))),
         easy=easy,
@@ -68,13 +75,14 @@ def score_report(
     questions: Sequence[Question],
     answers: Mapping[int, Answer],
     predictions: Mapping[int, Prediction],
+    first: int | None = None,
 ) -> str:
     """Show the scores of one tool.
 
     Final questions only get totals. Seeing which files were missed would
     let us tune the tool to them.
     """
-    result = score_group(group, questions, answers, predictions)
+    result = score_group(group, questions, answers, predictions, first)
     scores = result.scores
     total = average(scores)
     found = sum(len(item.found) for item in scores)
@@ -83,7 +91,7 @@ def score_report(
 
     lines = [
         f"Tool        {tool}",
-        f"Questions   {total.features} {group}",
+        f"Questions   {total.features} {group}{part_of_group(result)}",
         f"Recall      {total.recall:.0%}  ({found} of {to_find} files found)",
         f"Precision   {total.precision:.0%}  "
         f"({found} of {found + wrong} predicted files were right)",
@@ -109,6 +117,13 @@ def score_report(
                 f"  wrong   {len(item.wrong)} files",
             ]
     return "\n".join(lines)
+
+
+def part_of_group(result: GroupScores) -> str:
+    """Say so when a score is only about some of the questions."""
+    if len(result.asked) == result.group_size:
+        return ""
+    return f" (first {len(result.asked)} of {result.group_size})"
 
 
 def effort(result: GroupScores) -> list[str]:

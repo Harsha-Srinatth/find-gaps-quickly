@@ -66,6 +66,45 @@ def test_answers_only_practice_questions(run, tmp_path):
     assert predictions[0]["cost_usd"] == 0
 
 
+def test_a_small_test_can_grow_without_asking_again(run, tmp_path):
+    output = tmp_path / "predictions.json"
+    old = ("--folder", tmp_path / "old")
+
+    run("predict", output, *old, "--first", 1)
+    first = read(output)["predictions"]
+    run("predict", output, *old, "--resume")
+
+    assert [item["pull_request"] for item in first] == [1]
+    assert [item["pull_request"] for item in read(output)["predictions"]] == [1, 2]
+    assert read(output)["predictions"][0] == first[0]
+
+
+def test_a_smaller_test_never_deletes_earlier_answers(run, tmp_path):
+    output = tmp_path / "predictions.json"
+    old = ("--folder", tmp_path / "old")
+    run("predict", output, *old)
+    before = read(output)
+
+    code, _ = run("predict", output, *old, "--first", 1, "--resume")
+
+    assert code == 1
+    assert read(output) == before
+
+
+@pytest.mark.parametrize("command", ["predict", "score", "compare"])
+@pytest.mark.parametrize(
+    ("arguments", "message"),
+    [(["--first", "0"], "must be 1 or more"), (["--first", "1", "--final"], "--final")],
+)
+def test_first_is_checked(run, tmp_path, command, arguments, message):
+    """A score for one final question would say too much about its answer."""
+    code, text = run(command, tmp_path / "file.json", *arguments)
+
+    assert code == 1
+    assert message in text
+    assert not (tmp_path / "file.json").exists()
+
+
 def test_predicting_works_without_an_answers_file(run, tmp_path):
     """The tools can never see the answers, because this step does not open them."""
     assert not (tmp_path / "shop-answers.json").exists()
@@ -365,6 +404,16 @@ def test_comparison_worked_out_by_hand(run, save):
     assert "precision: better 0, worse 1, same 1" in text
     assert "2.00 s per question" in text
     assert "They do not prove" in text
+
+
+def test_only_the_first_questions_can_be_compared(run, save):
+    ours = save("ours", ["a.py", "b.py"], ["x.py"])
+
+    for command in ("compare", "score"):
+        text = run(command, ours, "--first", 1)[1]
+        assert "Recall      100%" in text
+        assert "1 practice (first 1 of 2)" in text
+        assert "x.py" not in text
 
 
 def test_a_tool_that_lists_everything_does_not_look_like_the_winner(run, save):

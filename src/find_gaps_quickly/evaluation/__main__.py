@@ -73,7 +73,12 @@ def prepare(questions_path: Path, folder: Path, address: str | None = None) -> s
     )
 
 
-def score_file(questions_path: Path, predictions_path: Path, group: Group) -> str:
+def score_file(
+    questions_path: Path,
+    predictions_path: Path,
+    group: Group,
+    first: int | None = None,
+) -> str:
     """Score a file of predictions. Practice questions also get details."""
     tool, predictions = load_predictions(predictions_path)
     return score_report(
@@ -82,11 +87,15 @@ def score_file(questions_path: Path, predictions_path: Path, group: Group) -> st
         load_questions(questions_path).questions,
         load_answers(answers_path(questions_path)),
         predictions,
+        first,
     )
 
 
 def compare_files(
-    questions_path: Path, predictions_paths: Sequence[Path], group: Group
+    questions_path: Path,
+    predictions_paths: Sequence[Path],
+    group: Group,
+    first: int | None = None,
 ) -> str:
     """Score several tools on the same questions, side by side."""
     return comparison_report(
@@ -94,6 +103,7 @@ def compare_files(
         load_questions(questions_path).questions,
         load_answers(answers_path(questions_path)),
         [load_predictions(path) for path in predictions_paths],
+        first,
     )
 
 
@@ -119,7 +129,19 @@ def _predict(options: argparse.Namespace) -> str:
         tool,
         options.output,
         options.resume,
+        options.first,
     )
+
+
+def _check_first(options: argparse.Namespace) -> None:
+    first = getattr(options, "first", None)
+    if first is None:
+        return
+    if first < 1:
+        raise BenchmarkError("--first must be 1 or more")
+    if options.group is Group.FINAL:
+        # A score for only a few final questions says too much about the answers.
+        raise BenchmarkError("--first cannot be used with --final")
 
 
 def _choose_tool(options: argparse.Namespace) -> tuple[str, Tool]:
@@ -181,7 +203,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     compare.set_defaults(
         run=lambda options: compare_files(
-            options.questions, options.predictions, options.group
+            options.questions, options.predictions, options.group, options.first
         )
     )
 
@@ -194,9 +216,15 @@ def main(argv: Sequence[str] | None = None) -> int:
             default=Group.PRACTICE,
             help="use the final questions. Never do this while improving a tool",
         )
+        command.add_argument(
+            "--first",
+            type=int,
+            metavar="N",
+            help="use only the first N practice questions, for a small test",
+        )
     mark.set_defaults(
         run=lambda options: score_file(
-            options.questions, options.predictions, options.group
+            options.questions, options.predictions, options.group, options.first
         )
     )
 
@@ -207,6 +235,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     options = parser.parse_args(argv)
     try:
+        _check_first(options)
         print(options.run(options))
     except (AIError, BenchmarkError, MapError, OSError) as error:
         print(f"Error: {error}", file=sys.stderr)

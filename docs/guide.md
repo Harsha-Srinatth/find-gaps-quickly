@@ -9,10 +9,10 @@ Read this to understand the whole project. It explains each part, why it is buil
 | Mapping a Python project | Works, tested on InvenTree (746 files) and Polar (up to about 2,900 files) |
 | Word search | Works, but its accuracy depends on the project. With 10 guesses, it found on average 60% of the changed files in InvenTree, but only 36% in Polar. 25% and 14% of the guesses were right |
 | Following links | Tried and removed, because it made the score worse |
-| AI agent | Tested with a pretend AI only, also with random and hostile requests. It has never talked to a real one |
-| Claude Code baseline | Tested with a pretend AI only |
+| AI agent | Works with a real AI. In a small test it was **not** better than Claude Code alone: a few more right files, more wrong ones, and 2.5 to 4 times the cost |
+| Claude Code baseline | Works with a real AI, and cannot read outside its folder |
 
-These are practice results without a comparison, so do not say this tool is better than another. The numbers are in `plan.md`, phases 21 to 23.
+These are small practice tests, so do not say this tool is better than another. The numbers are in `plan.md`, phases 21 to 24.
 
 ## From a question to an answer
 
@@ -152,13 +152,17 @@ uv run python -m find_gaps_quickly.evaluation predict benchmarks/inventree.json 
 uv run python -m find_gaps_quickly.evaluation score benchmarks/inventree.json predictions/words.json
 ```
 
-With AI. First run `claude` in a terminal and type `/login`. This uses your Claude plan, and sends the public code of that project to Anthropic. Use the same model for both, or the comparison is not fair:
+With AI. First run `claude auth login` in a terminal. This uses your Claude plan, and sends the public code of that project to Anthropic. Use the same model for both, or the comparison is not fair:
 
 ```
-uv run python -m find_gaps_quickly.evaluation predict benchmarks/inventree.json predictions/agent.json --tool agent --model MODEL
-uv run python -m find_gaps_quickly.evaluation predict benchmarks/inventree.json predictions/claude.json --tool claude-code --model MODEL
-uv run python -m find_gaps_quickly.evaluation compare benchmarks/inventree.json predictions/words.json predictions/agent.json predictions/claude.json
+uv run python -m find_gaps_quickly.evaluation predict benchmarks/inventree.json predictions/agent.json --tool agent --model MODEL --first 5
+uv run python -m find_gaps_quickly.evaluation predict benchmarks/inventree.json predictions/claude.json --tool claude-code --model MODEL --first 5
+uv run python -m find_gaps_quickly.evaluation compare benchmarks/inventree.json predictions/words.json predictions/agent.json predictions/claude.json --first 5
 ```
+
+`--first 5` uses only the first 5 practice questions, to save your limits. Leave it out and add `--resume` to ask the rest later. It cannot be used with `--final`.
+
+We start `claude` without API keys and other Claude settings from outside. So it always uses your plan, and gives the same kind of answer from every terminal.
 
 If you reach a limit, run the same `predict` command again with `--resume`. Finished answers are kept. Without `--resume`, a file with AI answers is never overwritten. A question that runs out of time, or out of turns for our agent, counts as finding no files. Put the baseline last in `compare`, because the others are compared with it.
 
@@ -195,7 +199,7 @@ These are sensible starting points, not measured results. Change one at a time a
 - "item" and "items" in one question count twice. Counting them once helped InvenTree but hurt Polar.
 - Word search misses files that use different words than the question.
 - The word index made the map about three times bigger, and a first scan about 0.7 s slower on InvenTree.
-- The baseline must stay inside its folder. `claude --restricted` promises this, but we could not test it without a login. Check it before trusting the results.
+- Our agent is expensive, because it sends everything again on every turn.
 - Names such as OAuth or GitHub are split into two words, so `oauth` does not find `OAuth`.
 - `claude -p` reports an estimated cost, not your real bill.
 - With `--ai`, parts of your code are sent to Anthropic. The tool says so every time, but it does not look for passwords inside the code first.
