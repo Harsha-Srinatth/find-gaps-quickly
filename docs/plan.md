@@ -38,6 +38,7 @@ find-gaps-quickly/
 │   ├── storage.py             phase 6   only file that uses SQLite
 │   ├── engine.py              phase 6   runs the steps in order
 │   ├── report.py              phase 8   turns the map into text
+│   ├── design_report.py       phase 26  turns a design into a document
 │   ├── paths.py               phase 13  spots tests and migrations
 │   ├── programs.py            phase 22  finds claude and git safely
 │   ├── search/                phase 13  finds files without AI
@@ -47,7 +48,8 @@ find-gaps-quickly/
 │   ├── ai/                    phase 16  the only folder that uses AI
 │   │   ├── base.py                      rules every provider follows
 │   │   ├── claude_code.py               asks Claude with `claude -p`
-│   │   └── agent.py           phase 17  the agent inside the product
+│   │   ├── agent.py           phase 17  the agent inside the product
+│   │   └── designer.py        phase 26  designs a feature, and checks it
 │   └── evaluation/            phase 9   the accuracy test
 │       ├── features.py                  questions and answers
 │       ├── history.py                   gets old code and answers from Git
@@ -218,7 +220,7 @@ uv run python -m find_gaps_quickly.evaluation score benchmarks/inventree.json pr
 }
 ```
 
-# Plan: phases 21 to 28
+# Plan: phases 21 to 30
 
 These phases turn a built tool into a proven one.
 
@@ -232,14 +234,16 @@ These phases turn a built tool into a proven one.
 | 22 | More questions | Add features from a second open-source project | At least 40 questions, half for practice | Agree on the project | Done |
 | 23 | Better search | Improve word search with practice questions only, one change at a time | Each change that stays raised the score, and hurt neither project | | Done |
 | 24 | First real AI test | Our agent against Claude Code alone | Both have a score, time and cost | Log in, choose a model | Done |
-| 25 | MCP server | Give Claude Code our map as tools | We know if Claude Code gets better with our map | | Done, it did not in our small test. **We stop here and rethink** |
-| 26 | API and tool calls | An adapter with the user's own key, and the provider's own tool calls | Same answers in the same shape, and cost is measured | Create an API key | |
-| 27 | Safe for others | Find secrets before sending code, set a cost limit, test on a very large project | A security review finds nothing serious | | |
-| 28 | Final test | Score the final questions once, through the API | Results are published, good or bad | Agree on the cost | |
+| 25 | MCP server | Give Claude Code our map as tools | We know if Claude Code gets better with our map | | Done, it did not in our small test. So we changed direction, see below |
+| 26 | Design a feature | One command that shows a feature before and after, the files to change, what could break and what to decide | Every file and name is checked in the map, and what we cannot confirm is kept apart | | Done |
+| 27 | Where AI fits | Three AI features that suit the project, each with a design | Each suggestion points to real code that shows why it fits | | Next |
+| 28 | API and tool calls | An adapter with the user's own key, and the provider's own tool calls | Same answers in the same shape, and cost is measured | Create an API key | |
+| 29 | Safe for others | Find secrets before sending code, set a cost limit, test on a very large project | A security review finds nothing serious | | |
+| 30 | Final test | Score the final questions once, through the API | Results are published, good or bad | Agree on the cost | |
 
-**Stop after phase 25** if neither our agent nor the MCP server beats Claude Code alone. Then rethink the approach before building more.
+**New direction after phase 25.** The rule was to stop and rethink if neither our agent nor the MCP server beat Claude Code alone. Neither did. Claude Code already predicts files well, so we no longer build a better list of files. Phases 26 and 27 build what a list does not give: the design before and after, what could break, and where AI fits. The AI proposes, and our map checks. The old phases 26 to 28 became 28 to 30, because two of them need a paid API key.
 
-After phase 28: three AI feature suggestions, each with a before-and-after diagram and the affected files.
+**Not tested yet:** if people find these designs useful. Show some to real developers before building much more.
 
 ## First score (phase 21)
 
@@ -318,7 +322,7 @@ With 10 files, precision went from 24% to 25% on InvenTree and from 9% to 14% on
 - We did not try to recognise generated code. In Polar it has no "do not edit" note, and a rule for folders named `sdk` would only fit Polar.
 - Used together, the two kept changes do not depend on one lucky number. A folder share of 0.25 or 0.5, path points from 0.75 to 1.5 times as strong, and 1 to 5 neighbours all pass the rule.
 - Folder points alone are fragile. Without path points, they passed with 3 neighbours, but not with 1 or 5.
-- **The new scores are probably too good, and we do not know by how much.** We tried 36 settings on the same 20 questions that we report here. Only the 20 final questions, used once in phase 28, can show the real gain.
+- **The new scores are probably too good, and we do not know by how much.** We tried 36 settings on the same 20 questions that we report here. Only the 20 final questions, used once in phase 30, can show the real gain.
 
 ## First real AI test (phase 24)
 
@@ -360,14 +364,32 @@ Measured on 25 December 2026 with the same model, questions and time limit as ph
 
 It really used the map: once in each of the 10 answers, then it read the code itself. With only 5 questions per project, a real difference could stay hidden.
 
-**What this means:** in this small test, neither our agent nor our map beat Claude Code alone at finding files. So we stop here, as planned, and rethink before building more. "Better at predicting files" is not a reason to use this tool today.
+**What this means:** in this small test, neither our agent nor our map beat Claude Code alone at finding files. So we stopped, as planned, and changed direction. "Better at predicting files" is not a reason to use this tool today.
+
+## Design a feature (phase 26)
+
+`design` asks for much more than a list of files. So we checked if the list gets worse. Measured on 25 December 2026 with Claude Opus 5.6 and the first 3 practice questions of each project:
+
+| | Files found (recall) | Right guesses (precision) | Time | Estimated cost |
+|---|---|---|---|---|
+| **InvenTree** | | | | |
+| `design` | 62% | 100% | 42 s | $0.46 |
+| Claude Code alone, only a list | 62% | 100% | 15 s | $0.18 |
+| **Polar** | | | | |
+| `design` | 100% | 71% | 77 s | $0.65 |
+| Claude Code alone, only a list | 100% | 73% | 20 s | $0.38 |
+
+**Result: the list did not get worse.** `design` found the same share of files in all 6 questions, and was less precise in one. It is 3 to 4 times slower and costs about 2 times as much. These are only 3 questions per project.
+
+- **This says nothing about the quality of the designs.** We have no test for the summary, the risks or the new files. A person must judge them.
+- **The first two real designs showed what to fix.** Constants such as `INVENTREE_API_VERSION` were "not confirmed", because the map only knows functions and classes. Now we also look for the word in the file. Boxes for folders made the diagram hard to read, so the folder is now part of each name.
 
 ## Which MCP servers and agents we need
 
 - **One MCP server, our own (phase 25).** It has three read-only tools: `search`, `outline` and `connections`. Claude Code can already read files itself. It uses the official `mcp` package, which brings 29 other packages, so it is an optional install.
 - **No MCP servers from others.** The product only needs the code and the map. Each extra server is one more thing that could leak private code.
-- **No new helper agents now.** The five we have cover building, reviewing, speed, accuracy and documents. Phase 27 adds a `security-checker`.
-- **Tool calls by the AI** exist already, in our own loop in `ai/agent.py`. Phase 26 also tries the provider's own tool calls, and keeps the one that scores better for its cost.
+- **No new helper agents now.** The five we have cover building, reviewing, speed, accuracy and documents. Phase 29 adds a `security-checker`.
+- **Tool calls by the AI** exist already, in our own loop in `ai/agent.py`. Phase 28 also tries the provider's own tool calls, and keeps the one that scores better for its cost.
 
 ## Ready for production means
 

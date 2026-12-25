@@ -16,8 +16,9 @@ from find_gaps_quickly.ai.agent import (
     WHAT_TO_FIND,
     find_affected_files,
 )
-from find_gaps_quickly.ai.base import AIError, Model, UnfinishedError
+from find_gaps_quickly.ai.base import AIError, Explorer, Model, UnfinishedError
 from find_gaps_quickly.ai.claude_code import ClaudeCode
+from find_gaps_quickly.ai.designer import design_feature
 from find_gaps_quickly.evaluation.features import (
     BenchmarkError,
     Group,
@@ -111,6 +112,19 @@ def claude_code_tool(model: ClaudeCode, with_map: bool = False) -> Tool:
             files=tuple(_from_folder(file, folder) for file in files),
             cost_usd=reply.cost_usd,
             map_calls=reply.server_calls,
+        )
+
+    return find
+
+
+def design_tool(model: Explorer) -> Tool:
+    """The `design` command. Only its list of files to change is scored."""
+
+    def find(code_map: CodeMap, folder: Path, feature: str) -> Found:
+        design, reply = design_feature(model, code_map, folder, feature)
+        return Found(
+            files=tuple(change.path for change in design.changes),
+            cost_usd=reply.cost_usd,
         )
 
     return find

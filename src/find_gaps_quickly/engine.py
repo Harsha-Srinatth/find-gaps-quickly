@@ -78,6 +78,46 @@ def open_map_to_read(root: Path, map_path: Path) -> CodeMap:
     return code_map
 
 
+def check_new_document(root: Path, path: Path) -> None:
+    """Refuse to save in the project we only read, or over another file."""
+    if path.resolve().is_relative_to(root.resolve()):
+        raise MapError(f"{path} is inside the project, which is never changed.")
+    if path.exists():
+        raise MapError(f"{path} already exists. Choose another name.")
+    if not path.resolve().parent.is_dir():
+        raise MapError(f"The folder of {path} does not exist.")
+
+
+def copy_code(root: Path, code_map: CodeMap, target: Path) -> None:
+    """Copy every file in the map to `target`, and nothing else.
+
+    Stops if the project is newer than the map, because then the names and line
+    numbers in the map would be wrong.
+    """
+    root = root.resolve()
+    saved = code_map.fingerprints()
+
+    def copy(file: SourceFile) -> None:
+        source = (root / file.path).resolve()
+        try:
+            # A file can become a link to a place outside the project.
+            code = source.read_bytes() if source.is_relative_to(root) else None
+        except FileNotFoundError:
+            code = None
+        reader = READER_BY_LANGUAGE[file.language]
+        if code is None or _fingerprint(reader, code) != saved[file.path]:
+            raise MapError(
+                f"{file.path} changed after the last scan.\n"
+                f'Run this first: find-gaps-quickly scan "{root}"'
+            )
+        copied = target / file.path
+        copied.parent.mkdir(parents=True, exist_ok=True)
+        copied.write_bytes(code)
+
+    with ThreadPoolExecutor(READING_THREADS) as threads:
+        list(threads.map(copy, code_map.files()))
+
+
 def update_map(root: Path, code_map: CodeMap) -> UpdateReport:
     """Bring the map up to date, and analyse only the files that changed."""
     root = root.resolve()

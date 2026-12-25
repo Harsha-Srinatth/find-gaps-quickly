@@ -11,9 +11,10 @@ Read this to understand the whole project. It explains each part, why it is buil
 | Following links | Tried and removed, because it made the score worse |
 | AI agent | Works with a real AI. In a small test it was **not** better than Claude Code alone: a few more right files, more wrong ones, and 2.5 to 4 times the cost |
 | Claude Code baseline | Works with a real AI, and cannot read outside its folder |
+| `design` | Works with a real AI. In a small test, its list of files was as good as that of Claude Code alone. Nobody has judged the quality of the designs yet |
 | MCP server | Works with Claude Code. In a small test, Claude Code did **not** find more files with our map than without it |
 
-These are small practice tests, so do not say this tool is better than another. The numbers are in `plan.md`, phases 21 to 25.
+These are small practice tests, so do not say this tool is better than another. The numbers are in `plan.md`, phases 21 to 26.
 
 ## From a question to an answer
 
@@ -40,6 +41,23 @@ search/           ranks files by matching words
        every file it names is looked up in the map
           ▼
        a list of guesses, with reasons, time and cost
+```
+
+A second command, `design`, goes further than a list:
+
+```
+"Add refunds to payments"  +  the saved map
+   │
+   ▼
+engine.py              copies only the mapped Python files to a temporary folder
+   ▼
+ai/designer.py         an AI reads the copy and proposes a design
+   ▼
+ai/designer.py         looks up every file and name in the map
+   ▼
+design_report.py       draws before and after, and lists what could break
+   ▼
+a Markdown document. The temporary copy is deleted
 ```
 
 `engine.py` runs the scan steps in order. `cli.py` reads what you type, and `report.py` turns results into text.
@@ -92,6 +110,12 @@ An agent is an AI in a loop: it asks for something, our code does it, and the AI
 
 **MCP server.** MCP (Model Context Protocol) is a standard way for an AI app to use the tools of another program. The app starts `mcp_server.py`, asks which tools it has, and calls them. Ours has three: `search` finds files for a feature, `outline` lists the names in one file, and `connections` shows what a file uses and what uses it. Each call opens the map, answers and closes it. So many calls can run at once, and a new scan is used without a restart. It never opens the project's own files. You do not start it yourself: the AI app does. If you do, it waits silently for messages. Stop it with Ctrl+C.
 
+**The AI proposes, the map checks.** An AI can state things that are not true. So in a design, these parts come from the code and not from the AI: the line numbers, the arrows between existing files, and the list of files and tests that import a changed file. Names of constants and fields are not in the map, so we look for the word in the file and write "found as text". What we cannot find is listed under "Could not be confirmed". The summary, the reasons, the risks and the new files are the AI's ideas. See `ai/designer.py`.
+
+**A copy for the AI.** `design` lets the AI read code by itself, which was cheaper and more precise than our own agent in phase 24. But a project folder can also hold passwords, such as in `.env`. So the AI gets a temporary copy with only the mapped Python files. If a file changed after the last scan, nothing is sent and you are asked to scan again.
+
+**Mermaid.** A small text language for diagrams. GitHub and many editors show it as a picture, and it is still readable as text.
+
 **Adapter.** One small file that hides which AI is used. To add an API key later, add a file next to `ai/claude_code.py` with the same `ask` function. Nothing else needs to change.
 
 **Recall and precision.** Recall is how many of the right files were found. Precision is how many of the listed files were right. A tool that lists everything has perfect recall and terrible precision, so always look at both.
@@ -108,6 +132,7 @@ An agent is an AI in a loop: it asks for something, our code does it, and the AI
 | `storage.py` | The only file that uses SQLite |
 | `engine.py` | Runs the scan |
 | `mcp_server.py` | Lets an AI app such as Claude Code use the map |
+| `report.py`, `design_report.py` | Turn results into text for you |
 | `__main__.py` | Starts the tool with `python -m find_gaps_quickly` |
 | `search/` | Finds files for a feature, without AI |
 | `ai/` | The only folder that talks to an AI |
@@ -125,6 +150,7 @@ uv run find-gaps-quickly scan path/to/project
 uv run find-gaps-quickly show path/to/project
 uv run find-gaps-quickly find path/to/project "Let users refund a payment"
 uv run find-gaps-quickly find path/to/project "Let users refund a payment" --ai MODEL
+uv run find-gaps-quickly design path/to/project "Let users refund a payment" --ai MODEL --save refunds.md
 uv run --extra mcp find-gaps-quickly mcp path/to/project
 ```
 
@@ -212,3 +238,5 @@ These are sensible starting points, not measured results. Change one at a time a
 - Names such as OAuth or GitHub are split into two words, so `oauth` does not find `OAuth`.
 - `claude -p` reports an estimated cost, not your real bill.
 - With `--ai`, parts of your code are sent to Anthropic. The tool says so every time, but it does not look for passwords inside the code first.
+- "What could break" only knows imports. It does not see links through settings, templates, web requests or other languages.
+- `design` does not see files that are not Python, such as the website of a project. The AI is asked to say so under the questions.

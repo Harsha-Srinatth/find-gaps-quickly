@@ -4,7 +4,7 @@
 
 A tool that will show where an AI feature fits in an existing codebase, and which files it will affect, before anyone writes code.
 
-**What works today:** it maps a Python project. It finds the files, reads their functions, classes and imports, and shows which files depend on each other. It can also list files that a new feature may affect. Nothing leaves your computer unless you add `--ai` or connect it to an AI app.
+**What works today:** it maps a Python project. It finds the files, reads their functions, classes and imports, and shows which files depend on each other. It can also list files that a new feature may affect, and design a feature before anyone writes code. Nothing leaves your computer unless you add `--ai` or connect it to an AI app.
 
 ## Set up
 
@@ -35,6 +35,7 @@ uv run find-gaps-quickly find path/to/project "Let users refund a payment"
 - `show --file` shows what one file contains, what it uses and what uses it.
 - `find` ranks files by words that match your description. Scan first. Tests and database migrations are left out. The results are guesses. In a small test with 10 real features from each of two projects, 10 guesses found on average 60% of the files that really changed in one project, but only 36% in the other. 25% and 14% of the guesses were right. We used the same features to improve the search, so real results may be lower.
 - `find --ai MODEL` lets a Claude model look for the files, through Claude Code on your computer. It sends parts of your code to Anthropic. In a small test with a real model, it was not better than Claude Code alone, and cost more.
+- `design --ai MODEL` lets a Claude model design a feature before anyone writes code. You get a document with a diagram from before and after, the files to change, what could break, the risks and the questions to answer first. File names, line numbers and existing connections are checked in your code. The rest is a guess by the AI. It can read all Python files in the map, and those are sent to Anthropic when it opens them. Other files, such as `.env`, are never shown to it. Add `--save FILE` to keep the document, and give it to a coding agent if you like the design.
 - Add `--all` to `show` to see complete lists.
 
 Your project is only read, never changed or run. The map is saved in `.find-gaps-quickly` in your home folder. Use `--map` to save it somewhere else.

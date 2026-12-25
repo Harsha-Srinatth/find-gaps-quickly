@@ -21,7 +21,7 @@ def scan_summary(code_map: CodeMap, update: UpdateReport) -> str:
     work = f"{update.analysed} analysed, {update.unchanged} unchanged"
     if update.removed:
         work += f", {update.removed} removed"
-    return _text(
+    return safe_text(
         [
             *_totals(code_map),
             f"This scan   {work}",
@@ -38,7 +38,7 @@ def overview(code_map: CodeMap, limit: int | None = SHORT_LIST) -> str:
     most_used = sorted(users.items(), key=lambda item: (-len(item[1]), item[0]))
 
     unsure = [link for link in code_map.links() if link.certainty is Certainty.UNSURE]
-    return _text(
+    return safe_text(
         [
             f"Folder      {code_map.about('root')}",
             f"Scanned     {code_map.about('scanned_at')}",
@@ -46,7 +46,7 @@ def overview(code_map: CodeMap, limit: int | None = SHORT_LIST) -> str:
             *_section(
                 "Most used files",
                 [
-                    f"{path}  (used by {_count(len(files), 'file')})"
+                    f"{path}  (used by {count(len(files), 'file')})"
                     for path, files in most_used
                 ],
                 limit,
@@ -84,7 +84,7 @@ def file_details(code_map: CodeMap, path: str, limit: int | None = SHORT_LIST) -
     lines = [f"File        {path}", f"Scanned     {code_map.about('scanned_at')}"]
     if path in code_map.files_with_syntax_errors():
         lines.append("Warning     syntax error in this file, so its facts are unsure")
-    return _text(
+    return safe_text(
         [
             *lines,
             *_section(
@@ -131,7 +131,7 @@ def matches(code_map: CodeMap, found: Sequence[Match], limit: int) -> str:
     """The files that match a feature by words. These are guesses."""
     if not found:
         return "No file matches these words. Try words that the code would use."
-    return _text(
+    return safe_text(
         [
             f"Scanned     {code_map.about('scanned_at')}",
             "",
@@ -164,10 +164,10 @@ def ai_findings(code_map: CodeMap, findings: Findings) -> str:
     cost = "unknown" if findings.cost_usd is None else f"about ${findings.cost_usd:.4f}"
     lines += [
         "",
-        f"Time        {findings.seconds:.0f} s in {_count(findings.turns, 'question')}",
+        f"Time        {findings.seconds:.0f} s in {count(findings.turns, 'question')}",
         f"Cost        {cost}",
     ]
-    return _text(lines)
+    return safe_text(lines)
 
 
 def _totals(code_map: CodeMap) -> list[str]:
@@ -176,15 +176,15 @@ def _totals(code_map: CodeMap) -> list[str]:
     missing = len(code_map.missing_imports())
     broken = len(code_map.files_with_syntax_errors())
     problems = [
-        f"{_count(missing, 'import')} with no matching file",
-        f"{_count(broken, 'file')} with syntax errors",
-        f"{_count(len(code_map.skipped()), 'path')} skipped",
+        f"{count(missing, 'import')} with no matching file",
+        f"{count(broken, 'file')} with syntax errors",
+        f"{count(len(code_map.skipped()), 'path')} skipped",
     ]
     return [
         f"Files       {code_map.count_files()}",
-        f"Code        {_count(kinds[SymbolKind.CLASS], 'class', 'classes')}, "
-        f"{_count(kinds[SymbolKind.METHOD], 'method')}, "
-        f"{_count(kinds[SymbolKind.FUNCTION], 'function')}",
+        f"Code        {count(kinds[SymbolKind.CLASS], 'class', 'classes')}, "
+        f"{count(kinds[SymbolKind.METHOD], 'method')}, "
+        f"{count(kinds[SymbolKind.FUNCTION], 'function')}",
         f"Links       {certainty[Certainty.CERTAIN]} certain, "
         f"{certainty[Certainty.UNSURE]} unsure",
         f"To check    {', '.join(problems)}",
@@ -203,7 +203,7 @@ def _section(title: str, items: Sequence[str], limit: int | None) -> list[str]:
     return lines
 
 
-def _count(number: int, one: str, many: str | None = None) -> str:
+def count(number: int, one: str, many: str | None = None) -> str:
     return f"{number} {one if number == 1 else many or one + 's'}"
 
 
@@ -211,7 +211,7 @@ def _mark(certainty: Certainty) -> str:
     return "  (unsure)" if certainty is Certainty.UNSURE else ""
 
 
-def _text(lines: Iterable[str]) -> str:
+def safe_text(lines: Iterable[str]) -> str:
     """Join lines. A strange file name must not be able to control the terminal."""
     return "\n".join(
         "".join(

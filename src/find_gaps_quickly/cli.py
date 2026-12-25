@@ -15,6 +15,8 @@ from find_gaps_quickly import engine, report
 from find_gaps_quickly.ai.agent import find_affected_files
 from find_gaps_quickly.ai.base import AIError
 from find_gaps_quickly.ai.claude_code import ClaudeCode
+from find_gaps_quickly.ai.designer import design_feature
+from find_gaps_quickly.design_report import design_report
 from find_gaps_quickly.search.keywords import rank_files
 from find_gaps_quickly.storage import MapError
 
@@ -61,6 +63,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     find.set_defaults(run=_find)
 
+    design = commands.add_parser(
+        "design",
+        help="let an AI design a new feature, with a picture from before and after",
+        description=_design.__doc__,
+    )
+    design.set_defaults(run=_design)
+
     mcp = commands.add_parser(
         "mcp",
         help="let an AI app such as Claude Code use the saved map",
@@ -68,7 +77,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     mcp.set_defaults(run=_mcp)
 
-    for command in (scan, show, find, mcp):
+    for command in (scan, show, find, design, mcp):
         command.add_argument("folder", type=Path, help="the project folder")
         command.add_argument(
             "--map",
@@ -77,7 +86,10 @@ def build_parser() -> argparse.ArgumentParser:
             help="where the map is saved (default: a file in your home folder)",
         )
 
-    find.add_argument("feature", help="the feature, described in a sentence or two")
+    for command in (find, design):
+        command.add_argument(
+            "feature", help="the feature, described in a sentence or two"
+        )
     find.add_argument(
         "--limit", type=_at_least_one, default=10, help="how many files to list"
     )
@@ -86,6 +98,19 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="MODEL",
         help="let this Claude model look for the files. Sends parts of your code "
         "to Anthropic, through Claude Code",
+    )
+    design.add_argument(
+        "--ai",
+        metavar="MODEL",
+        required=True,
+        help="the Claude model that makes the design. Sends parts of your code to "
+        "Anthropic, through Claude Code",
+    )
+    design.add_argument(
+        "--save",
+        type=Path,
+        metavar="FILE",
+        help="also save the design as a new Markdown file, outside the project",
     )
     return parser
 
@@ -161,6 +186,40 @@ def _find(options: argparse.Namespace) -> str:
         )
         findings = find_affected_files(model, code_map, options.folder, options.feature)
         return report.ai_findings(code_map, findings)
+
+
+def _design(options: argparse.Namespace) -> str:
+    """Design a new feature: what changes, what could break, and what to decide. An
+    AI reads a copy of your Python files, and the saved map checks its answer. Your
+    project is never changed. Scan first."""
+    if options.save:
+        engine.check_new_document(options.folder, options.save)
+    map_path = options.map or engine.default_map_path(options.folder)
+    with engine.open_map_to_read(options.folder, map_path) as code_map:
+        model = ClaudeCode(options.ai)
+        _warn_about_sending(model)
+        design, reply = design_feature(model, code_map, options.folder, options.feature)
+        return _saved(design_report(code_map, options.feature, design, reply), options)
+
+
+def _warn_about_sending(model: ClaudeCode) -> None:
+    print(
+        f"{model.provider} ({model.name}) can now read every Python file in the map. "
+        "This can take some minutes ...",
+        file=sys.stderr,
+    )
+
+
+def _saved(text: str, options: argparse.Namespace) -> str:
+    """Save a document if asked. It is also printed, so it cannot get lost."""
+    if options.save:
+        try:
+            with options.save.open("x", encoding="utf-8", newline="\n") as file:
+                file.write(text + "\n")
+            print(f"Saved to {options.save.resolve()}", file=sys.stderr)
+        except OSError as error:
+            print(f"Could not save the document: {error}", file=sys.stderr)
+    return text
 
 
 def _mcp(options: argparse.Namespace) -> str:

@@ -33,6 +33,7 @@ from find_gaps_quickly.evaluation.predict import (
     Tool,
     agent_tool,
     claude_code_tool,
+    design_tool,
     keyword_tool,
     predict,
 )
@@ -41,7 +42,7 @@ from find_gaps_quickly.evaluation.scoring import load_predictions
 from find_gaps_quickly.evaluation.speed import measure_scan
 from find_gaps_quickly.storage import MapError
 
-AI_TOOLS = ("agent", "claude-code", "claude-code-map")
+AI_TOOLS = ("agent", "claude-code", "claude-code-map", "design")
 
 
 def prepare(questions_path: Path, folder: Path, address: str | None = None) -> str:
@@ -153,6 +154,8 @@ def _choose_tool(options: argparse.Namespace) -> tuple[str, Tool]:
     model = ClaudeCode(options.model)
     if options.tool == "agent":
         return f"our agent, {options.model}", agent_tool(model)
+    if options.tool == "design":
+        return f"our design command, {options.model}", design_tool(model)
     if options.tool == "claude-code-map":
         name = f"Claude Code with our map, {options.model}"
         return name, claude_code_tool(model, with_map=True)

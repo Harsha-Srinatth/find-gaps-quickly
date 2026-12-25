@@ -56,7 +56,7 @@ class ClaudeCode:
     ) -> Reply:
         """Let Claude Code explore a folder by itself.
 
-        This is the baseline in the accuracy test. It can read and search files in
+        This is also the baseline in the accuracy test. It can read and search files in
         this folder only, and cannot change or run anything. `server` is the command
         that starts an MCP server. Then it can use the tools of that server too.
         """

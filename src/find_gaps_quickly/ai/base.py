@@ -5,6 +5,7 @@ means adding one file here.
 """
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Protocol
 
 
@@ -47,5 +48,26 @@ class Model(Protocol):
         `time_limit` is in seconds. After that, give up instead of waiting.
         Every call stands alone: the model remembers nothing from earlier calls.
         Raises UnfinishedError if the time is up, and AIError for other problems.
+        """
+        ...
+
+
+class Explorer(Protocol):
+    """An AI that can look around in a folder by itself, and only there."""
+
+    name: str
+    provider: str
+
+    def ask_about_folder(
+        self,
+        instructions: str,
+        question: str,
+        shape: dict[str, Any],
+        time_limit: float,
+        folder: Path,
+    ) -> Reply:
+        """Like `Model.ask`, but it may read every file in `folder`.
+
+        It must not be able to change or run anything, or to read other folders.
         """
         ...

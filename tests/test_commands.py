@@ -213,9 +213,9 @@ def test_stopping_a_scan_keeps_the_old_map(repo, run, write, monkeypatch):
 
 
 def test_text_from_a_project_cannot_control_the_terminal():
-    from find_gaps_quickly.report import _text
+    from find_gaps_quickly.report import safe_text
 
-    assert _text(["bad\x1b[2Jname.py", "caf\xe9.py"]) == (
+    assert safe_text(["bad\x1b[2Jname.py", "caf\xe9.py"]) == (
         "bad\\x1b[2Jname.py\ncaf\xe9.py"
     )
 
