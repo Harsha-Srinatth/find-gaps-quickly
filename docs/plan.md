@@ -25,6 +25,7 @@ Create each file only in the phase that needs it.
 find-gaps-quickly/
 ├── docs/plan.md               phase 1
 ├── docs/guide.md              phase 20  what every part is
+├── docs/feedback.md           phase 27  one example and five questions for developers
 ├── src/find_gaps_quickly/
 │   ├── cli.py                 phase 1, finished in 8
 │   ├── __main__.py            phase 25  starts cli.py with `python -m`
@@ -395,7 +396,7 @@ It really used the map: once in each of the 10 answers, then it read the code it
 
 **What we checked:** the two suggestion documents and the first two designs name 86 places in the code, such as a function with its line. A separate script compared each one with the file: all 86 were right. This shows that the places are real, not that every sentence about them is true.
 
-**What we do not know:** if the ideas are good. Nobody who knows these products has read them. Showing them to a few developers is the next real test, and no more code can replace it.
+**What we do not know:** if the ideas are good. Nobody who knows these products has read them. Showing them to a few developers is the next real test, and no more code can replace it. `docs/feedback.md` is a page for that: one example and five questions.
 
 ## Which MCP servers and agents we need
 
