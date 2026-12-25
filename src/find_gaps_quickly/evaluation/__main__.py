@@ -41,7 +41,7 @@ from find_gaps_quickly.evaluation.scoring import load_predictions
 from find_gaps_quickly.evaluation.speed import measure_scan
 from find_gaps_quickly.storage import MapError
 
-AI_TOOLS = ("agent", "claude-code")
+AI_TOOLS = ("agent", "claude-code", "claude-code-map")
 
 
 def prepare(questions_path: Path, folder: Path, address: str | None = None) -> str:
@@ -153,6 +153,9 @@ def _choose_tool(options: argparse.Namespace) -> tuple[str, Tool]:
     model = ClaudeCode(options.model)
     if options.tool == "agent":
         return f"our agent, {options.model}", agent_tool(model)
+    if options.tool == "claude-code-map":
+        name = f"Claude Code with our map, {options.model}"
+        return name, claude_code_tool(model, with_map=True)
     return f"Claude Code alone, {options.model}", claude_code_tool(model)
 
 
@@ -174,7 +177,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--tool",
         choices=["keywords", *AI_TOOLS],
         default="keywords",
-        help="which tool answers. The last two use AI",
+        help="which tool answers. All except the first use AI",
     )
     ask.add_argument("--model", help="the AI model, for the tools that use AI")
     ask.add_argument(

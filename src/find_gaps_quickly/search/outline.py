@@ -50,7 +50,11 @@ def pack(code_map: CodeMap, matches: Sequence[Match], max_letters: int) -> Conte
 
 
 def outline(
-    code_map: CodeMap, path: str, words: Sequence[str] = (), full: bool = False
+    code_map: CodeMap,
+    path: str,
+    words: Sequence[str] = (),
+    full: bool = False,
+    connections: bool = True,
 ) -> str:
     """Describe one file. A short outline keeps the names that match `words`."""
     lines = [path]
@@ -67,6 +71,8 @@ def outline(
     if len(symbols) > len(kept):
         lines.append(f"  ... and {len(symbols) - len(kept)} more names")
 
+    if not connections:
+        return "\n".join(lines)
     uses = [(link.target, link.certainty) for link in code_map.links(source=path)]
     users = [
         (link.location.path, link.certainty) for link in code_map.links(target=path)

@@ -87,24 +87,35 @@ CREATE INDEX missing_imports_by_path ON missing_imports (path);
 """
 
 
+# How long to wait for another program that is saving to the same map.
+BUSY_SECONDS = 5.0
+
+
 class MapError(Exception):
     """The map file cannot be used. The message is written for the user."""
+
+
+class OldMapError(MapError):
+    """The map is empty, or another version of this tool made it."""
 
 
 class CodeMap:
     """The saved facts about one repository. Use it in a `with` block."""
 
-    def __init__(self, path: Path) -> None:
-        """Open the map at `path`, or create it if there is no file yet."""
+    def __init__(self, path: Path, only_read: bool = False) -> None:
+        """Open the map at `path`, or create it if there is no file yet.
+
+        With `only_read`, a map that cannot be used is left as it is.
+        """
         self.path = path
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
             # isolation_level=None: we start and finish transactions ourselves.
-            self._db = sqlite3.connect(path, isolation_level=None)
+            self._db = sqlite3.connect(path, isolation_level=None, timeout=BUSY_SECONDS)
         except (OSError, sqlite3.Error) as error:
             raise MapError(f"Cannot open the map {path}: {error}") from error
         try:
-            self._prepare()
+            self._prepare(only_read)
         except BaseException:
             self._db.close()
             raise
@@ -112,34 +123,58 @@ class CodeMap:
     def __enter__(self) -> Self:
         return self
 
-    def __exit__(self, *_: object) -> None:
+    def __exit__(self, _: object, error: BaseException | None, *__: object) -> None:
         self.close()
+        if isinstance(error, sqlite3.Error):
+            raise self._problem("Cannot read the map", error) from error
 
     def close(self) -> None:
         self._db.close()
 
-    def _prepare(self) -> None:
+    def _problem(self, what: str, error: sqlite3.Error) -> MapError:
+        if getattr(error, "sqlite_errorcode", None) == sqlite3.SQLITE_BUSY:
+            return MapError(
+                f"Another scan is saving the map {self.path} right now. "
+                "Try again in a moment."
+            )
+        return MapError(f"{what} {self.path}: {error}")
+
+    def _prepare(self, only_read: bool) -> None:
         try:
             self._db.execute("PRAGMA foreign_keys = ON")
-            tables = self._table_names()
-            owner = self._db.execute("PRAGMA application_id").fetchone()[0]
-            version = self._db.execute("PRAGMA user_version").fetchone()[0]
+            ready = self._is_ready()
+        except sqlite3.OperationalError as error:
+            raise self._problem("Cannot read the map", error) from error
         except sqlite3.DatabaseError as error:
             raise MapError(f"{self.path} is not a code map: {error}") from error
 
-        if tables and owner != APPLICATION_ID:
-            raise MapError(
-                f"{self.path} belongs to another program, so it was left alone"
-            )
-        if tables and version == SCHEMA_VERSION:
+        if ready:
             return
+        if only_read:
+            raise OldMapError(
+                f"The map {self.path} is empty, or from another version of this tool."
+            )
         with self.transaction():
-            for table in tables:
+            # Another scan may have filled the map while we waited for our turn.
+            if self._is_ready():
+                return
+            for table in self._table_names():
                 self._db.execute(f'DROP TABLE "{table}"')
             for statement in _TABLES.split(";"):
                 self._db.execute(statement)
             self._db.execute(f"PRAGMA application_id = {APPLICATION_ID}")
             self._db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+
+    def _is_ready(self) -> bool:
+        """Say if the tables are ours and up to date. Never touch another program's."""
+        if not self._table_names():
+            return False
+        owner = self._db.execute("PRAGMA application_id").fetchone()[0]
+        if owner != APPLICATION_ID:
+            raise MapError(
+                f"{self.path} belongs to another program, so it was left alone"
+            )
+        return self._db.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
 
     def _table_names(self) -> list[str]:
         # Newest first, so a table is dropped before the table it points to.
@@ -163,7 +198,7 @@ class CodeMap:
                 raise
             self._db.execute("COMMIT")
         except sqlite3.Error as error:
-            raise MapError(f"Cannot save the map {self.path}: {error}") from error
+            raise self._problem("Cannot save the map", error) from error
 
     # Writing
 

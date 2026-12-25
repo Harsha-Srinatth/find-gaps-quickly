@@ -131,6 +131,10 @@ def effort(result: GroupScores) -> list[str]:
     seconds = _per_question([item.seconds for item in result.used], "{:.2f} s")
     cost = _per_question([item.cost_usd for item in result.used], "${:.4f}")
     lines = [f"Time        {seconds}", f"Cost        {cost}"]
+    map_calls = [item.map_calls for item in result.used if item.map_calls is not None]
+    if map_calls:
+        used = sum(calls > 0 for calls in map_calls)
+        lines.append(f"Map used    in {used} of {len(map_calls)} answers")
     unfinished = sum(not item.finished for item in result.used)
     if unfinished:
         lines.append(

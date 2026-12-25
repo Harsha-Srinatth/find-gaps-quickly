@@ -25,6 +25,7 @@ class Reply:
     cost_usd: float | None  # an estimate by the provider, not a bill
     input_tokens: int | None
     output_tokens: int | None
+    server_calls: int | None = None  # how often it used the server we added
 
 
 class Model(Protocol):

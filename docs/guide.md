@@ -11,8 +11,9 @@ Read this to understand the whole project. It explains each part, why it is buil
 | Following links | Tried and removed, because it made the score worse |
 | AI agent | Works with a real AI. In a small test it was **not** better than Claude Code alone: a few more right files, more wrong ones, and 2.5 to 4 times the cost |
 | Claude Code baseline | Works with a real AI, and cannot read outside its folder |
+| MCP server | Works with Claude Code. In a small test, Claude Code did **not** find more files with our map than without it |
 
-These are small practice tests, so do not say this tool is better than another. The numbers are in `plan.md`, phases 21 to 24.
+These are small practice tests, so do not say this tool is better than another. The numbers are in `plan.md`, phases 21 to 25.
 
 ## From a question to an answer
 
@@ -89,6 +90,8 @@ An agent is an AI in a loop: it asks for something, our code does it, and the AI
 
 **Never run a program from the scanned project.** On Windows, a search for `claude` starts in the current folder, so a project could put its own `claude.exe` there. `programs.py` only looks in the folders on your PATH, for `claude` and for `git`. We also skip `.cmd` files, because Windows can change or cut our options on the way to them.
 
+**MCP server.** MCP (Model Context Protocol) is a standard way for an AI app to use the tools of another program. The app starts `mcp_server.py`, asks which tools it has, and calls them. Ours has three: `search` finds files for a feature, `outline` lists the names in one file, and `connections` shows what a file uses and what uses it. Each call opens the map, answers and closes it. So many calls can run at once, and a new scan is used without a restart. It never opens the project's own files. You do not start it yourself: the AI app does. If you do, it waits silently for messages. Stop it with Ctrl+C.
+
 **Adapter.** One small file that hides which AI is used. To add an API key later, add a file next to `ai/claude_code.py` with the same `ask` function. Nothing else needs to change.
 
 **Recall and precision.** Recall is how many of the right files were found. Precision is how many of the listed files were right. A tool that lists everything has perfect recall and terrible precision, so always look at both.
@@ -104,6 +107,8 @@ An agent is an AI in a loop: it asks for something, our code does it, and the AI
 | `languages/` | One reader per language. Only Python for now |
 | `storage.py` | The only file that uses SQLite |
 | `engine.py` | Runs the scan |
+| `mcp_server.py` | Lets an AI app such as Claude Code use the map |
+| `__main__.py` | Starts the tool with `python -m find_gaps_quickly` |
 | `search/` | Finds files for a feature, without AI |
 | `ai/` | The only folder that talks to an AI |
 | `evaluation/` | The accuracy test. Not part of the product |
@@ -120,6 +125,7 @@ uv run find-gaps-quickly scan path/to/project
 uv run find-gaps-quickly show path/to/project
 uv run find-gaps-quickly find path/to/project "Let users refund a payment"
 uv run find-gaps-quickly find path/to/project "Let users refund a payment" --ai MODEL
+uv run --extra mcp find-gaps-quickly mcp path/to/project
 ```
 
 For developers:
@@ -157,8 +163,11 @@ With AI. First run `claude auth login` in a terminal. This uses your Claude plan
 ```
 uv run python -m find_gaps_quickly.evaluation predict benchmarks/inventree.json predictions/agent.json --tool agent --model MODEL --first 5
 uv run python -m find_gaps_quickly.evaluation predict benchmarks/inventree.json predictions/claude.json --tool claude-code --model MODEL --first 5
-uv run python -m find_gaps_quickly.evaluation compare benchmarks/inventree.json predictions/words.json predictions/agent.json predictions/claude.json --first 5
+uv run python -m find_gaps_quickly.evaluation predict benchmarks/inventree.json predictions/map.json --tool claude-code-map --model MODEL --first 5
+uv run python -m find_gaps_quickly.evaluation compare benchmarks/inventree.json predictions/words.json predictions/agent.json predictions/map.json predictions/claude.json --first 5
 ```
+
+`claude-code` is Claude Code alone. `claude-code-map` is the same, plus our MCP server. If the server does not work, the test stops with an error, because the answer would come from Claude Code alone. The score also shows in how many answers the map was used.
 
 `--first 5` uses only the first 5 practice questions, to save your limits. Leave it out and add `--resume` to ask the rest later. It cannot be used with `--final`.
 

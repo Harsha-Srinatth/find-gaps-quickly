@@ -26,6 +26,8 @@ class Prediction:
     cost_usd: float | None = None
     # False if the tool ran out of time. Then `files` is empty.
     finished: bool = True
+    # How often it used our map, for tools that could choose to.
+    map_calls: int | None = None
 
 
 @dataclass(frozen=True)
@@ -121,6 +123,7 @@ def load_predictions(path: Path) -> tuple[str, dict[int, Prediction]]:
                 seconds=_amount(item.get("seconds")),
                 cost_usd=_amount(item.get("cost_usd")),
                 finished=item.get("finished", True) is not False,
+                map_calls=item.get("map_calls"),
             )
             for item in data["predictions"]
         ]

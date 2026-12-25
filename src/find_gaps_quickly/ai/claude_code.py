@@ -7,6 +7,8 @@ own API key, and that will be another file next to this one.
 import json
 import os
 import subprocess
+from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter
@@ -21,6 +23,7 @@ _LOGIN = {
     "CLAUDE_SECURESTORAGE_CONFIG_DIR",
     "CLAUDE_CODE_OAUTH_TOKEN",
 }
+_SERVER = "map"
 
 
 class ClaudeCode:
@@ -49,14 +52,22 @@ class ClaudeCode:
         shape: dict[str, Any],
         time_limit: float,
         folder: Path,
+        server: Sequence[str] = (),
     ) -> Reply:
-        """Let Claude Code explore a folder by itself, without our map.
+        """Let Claude Code explore a folder by itself.
 
         This is the baseline in the accuracy test. It can read and search files in
-        this folder only, and cannot change or run anything.
+        this folder only, and cannot change or run anything. `server` is the command
+        that starts an MCP server. Then it can use the tools of that server too.
         """
         return self._run(
-            instructions, question, shape, time_limit, folder, tools="Read,Grep,Glob"
+            instructions,
+            question,
+            shape,
+            time_limit,
+            folder,
+            tools="Read,Grep,Glob",
+            server=server,
         )
 
     def _run(
@@ -67,19 +78,21 @@ class ClaudeCode:
         time_limit: float,
         folder: Path,
         tools: str,
+        server: Sequence[str] = (),
     ) -> Reply:
         command = [
             find_claude(), "-p",
             "--model", self.name,
-            "--output-format", "json",
             "--json-schema", json.dumps(shape),
             "--append-system-prompt" if tools else "--system-prompt", instructions,
             "--tools", tools,
             # Keep it inside the folder, without settings, memory or saved chats.
             "--restricted",
             "--strict-mcp-config",
-            "--safe-mode",
             "--no-session-persistence",
+            *(_with_server(server) if server else ["--output-format", "json"]),
+            # Safe mode would also switch our own server off.
+            "--disable-slash-commands" if server else "--safe-mode",
         ]  # fmt: skip
         start = perf_counter()
         try:
@@ -95,17 +108,90 @@ class ClaudeCode:
                 check=False,
             )
         except subprocess.TimeoutExpired as error:
+            if server:
+                _server_calls(_steps(error.stdout or b""))
             raise UnfinishedError(
                 f"No answer from Claude after {time_limit:.0f} seconds"
             ) from error
         except OSError as error:
             raise AIError(f"Cannot start Claude Code: {error}") from error
         seconds = perf_counter() - start
-        return _read_reply(
-            result.stdout.decode(errors="replace"),
-            result.stderr.decode(errors="replace"),
-            seconds,
-        )
+        errors = result.stderr.decode(errors="replace")
+        if not server:
+            return _read_reply(result.stdout.decode(errors="replace"), errors, seconds)
+        steps = _steps(result.stdout)
+        reply = _read_reply(json.dumps(steps[-1]) if steps else "", errors, seconds)
+        return replace(reply, server_calls=_server_calls(steps))
+
+
+def _with_server(command: Sequence[str]) -> list[str]:
+    """Options that add one MCP server, and allow its tools without asking."""
+    server = {"command": command[0], "args": list(command[1:])}
+    return [
+        "--mcp-config", json.dumps({"mcpServers": {_SERVER: server}}),
+        "--allowedTools", f"mcp__{_SERVER}",
+        # Shows every step, and we need the first one: is the server connected?
+        "--output-format", "stream-json", "--verbose",
+    ]  # fmt: skip
+
+
+def _steps(output: bytes) -> list[dict[str, Any]]:
+    """Read what Claude Code did, one step per line. The last one is the answer."""
+    steps = []
+    # Not splitlines(), which also splits at rare signs inside an answer.
+    for line in output.decode(errors="replace").split("\n"):
+        try:
+            step = json.loads(line)
+        except ValueError:
+            continue  # an empty line, or one that was cut off when the time was up
+        if isinstance(step, dict):
+            steps.append(step)
+    return steps
+
+
+def _server_calls(steps: Sequence[dict[str, Any]]) -> int:
+    """Count how often our server was used, and make sure that it worked.
+
+    Claude Code also answers without the server. Then we would measure Claude Code
+    alone and call it something else, so that is an error here.
+    """
+    servers = [
+        server
+        for step in steps
+        if step.get("subtype") == "init"
+        for server in step.get("mcp_servers") or []
+    ]
+    parts = [
+        part
+        for step in steps
+        if isinstance(message := step.get("message"), dict)
+        and isinstance(content := message.get("content"), list)
+        for part in content
+        if isinstance(part, dict)
+    ]
+    calls = {
+        part.get("id")
+        for part in parts
+        if part.get("type") == "tool_use"
+        and str(part.get("name")).startswith(f"mcp__{_SERVER}__")
+    }
+    results = {
+        part.get("tool_use_id"): bool(part.get("is_error"))
+        for part in parts
+        if part.get("type") == "tool_result"
+    }
+    failed = {call for call in calls if results.get(call)}
+    answered = {call for call in calls if results.get(call) is False}
+    connected = any(
+        server.get("name") == _SERVER and server.get("status") == "connected"
+        for server in servers
+    )
+    # A slow server may connect after the first step. An answer proves that it did.
+    if not connected and not answered:
+        raise AIError(f"Claude Code could not use the MCP server: {servers}")
+    if calls and calls == failed:
+        raise AIError("Claude Code could not use the MCP server: every call failed")
+    return len(calls)
 
 
 def _environment() -> dict[str, str]:
@@ -115,11 +201,16 @@ def _environment() -> dict[str, str]:
     the code. Inside Claude Code, settings such as the effort level would be passed
     on, and that would change the scores.
     """
-    return {
+    kept = {
         name: value
         for name, value in os.environ.items()
         if name.upper() in _LOGIN
         or not name.upper().startswith(("ANTHROPIC", "CLAUDE", "MAX_THINKING"))
+    }
+    # A project can contain instructions for Claude. They could name the answer.
+    return kept | {
+        "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
+        "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
     }
 
 

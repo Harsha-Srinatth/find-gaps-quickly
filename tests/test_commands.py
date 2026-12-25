@@ -181,17 +181,20 @@ def test_a_failed_scan_leaves_no_files_behind(repo, run, tmp_path, home):
     assert not (repo / "my.db").exists()
 
 
-def test_an_outdated_map_asks_for_a_new_scan(repo, run, monkeypatch):
-    run("scan", repo)
+def test_an_outdated_map_asks_for_a_new_scan(repo, run, tmp_path, monkeypatch):
+    map_file = tmp_path / "my.db"
+    run("scan", repo, "--map", map_file)
+    before = map_file.read_bytes()
     monkeypatch.setattr(storage, "SCHEMA_VERSION", storage.SCHEMA_VERSION + 1)
 
-    code, _, message = run("show", repo)
+    code, _, message = run("show", repo, "--map", map_file)
 
     assert code == 1
-    assert "is empty" in message
+    assert "another version" in message
+    assert map_file.read_bytes() == before  # only a scan may change it
     assert "find-gaps-quickly scan" in message
-    assert run("scan", repo)[0] == 0
-    assert run("show", repo)[0] == 0
+    assert run("scan", repo, "--map", map_file)[0] == 0
+    assert run("show", repo, "--map", map_file)[0] == 0
 
 
 def test_stopping_a_scan_keeps_the_old_map(repo, run, write, monkeypatch):

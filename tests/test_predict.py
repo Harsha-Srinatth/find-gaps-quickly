@@ -18,6 +18,7 @@ from find_gaps_quickly.evaluation.predict import (
     predict,
 )
 from find_gaps_quickly.evaluation.scoring import load_predictions
+from find_gaps_quickly.storage import CodeMap
 
 
 @pytest.fixture
@@ -170,8 +171,9 @@ def test_missing_old_code_is_explained(run, tmp_path):
 
 def test_the_baseline_gets_the_folder_and_the_same_question(tmp_path):
     class PretendClaude:
-        def ask_about_folder(self, instructions, question, shape, time_limit, folder):
-            self.got = (question, time_limit, folder)
+        def ask_about_folder(self, instructions, question, _, limit, folder, server):
+            self.got = (question, limit, folder)
+            self.extra = (instructions, server)
             return Reply(
                 data={"files": ["app.py"]},
                 seconds=1,
@@ -191,6 +193,16 @@ def test_the_baseline_gets_the_folder_and_the_same_question(tmp_path):
         agent.TIME_LIMIT_SECONDS,
         tmp_path,
     )
+    alone, no_server = claude.extra
+    assert no_server == ()
+
+    with CodeMap(tmp_path / "map.db") as code_map:
+        claude_code_tool(claude, with_map=True)(code_map, tmp_path, "Refund")
+
+    # The map is the only difference, or we would measure something else too.
+    instructions, server = claude.extra
+    assert instructions.startswith(alone)
+    assert server[-4:] == ("mcp", str(tmp_path), "--map", str(tmp_path / "map.db"))
 
 
 def test_full_paths_from_the_baseline_are_not_counted_as_wrong(tmp_path):
@@ -453,6 +465,18 @@ def test_the_report_says_what_was_not_equal(run, save):
     text = run("compare", ours)[1]
     assert "The time to make the map is not included" in text
     assert "could read and search files, but not run commands" in text
+
+
+def test_the_report_says_how_often_the_map_was_used(run, save):
+    ours = save("ours", ["a.py"], ["c.py"])
+    assert "Map used" not in run("score", ours)[1]
+    data = read(ours)
+    data["predictions"][0]["map_calls"] = 3
+    data["predictions"][1]["map_calls"] = 0
+    ours.write_text(json.dumps(data))
+
+    for command in ("compare", "score"):
+        assert "Map used    in 1 of 2 answers" in run(command, ours)[1]
 
 
 def test_two_files_of_the_same_tool_are_refused(run, save):

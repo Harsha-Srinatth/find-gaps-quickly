@@ -61,7 +61,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     find.set_defaults(run=_find)
 
-    for command in (scan, show, find):
+    mcp = commands.add_parser(
+        "mcp",
+        help="let an AI app such as Claude Code use the saved map",
+        description=_mcp.__doc__,
+    )
+    mcp.set_defaults(run=_mcp)
+
+    for command in (scan, show, find, mcp):
         command.add_argument("folder", type=Path, help="the project folder")
         command.add_argument(
             "--map",
@@ -97,7 +104,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.print_help()
         return 0
     try:
-        print(options.run(options), flush=True)
+        text = options.run(options)
+        if text:
+            print(text, flush=True)
     except BrokenPipeError:
         # The reader stopped early, as in "show . | head". That is not an error.
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
@@ -152,6 +161,23 @@ def _find(options: argparse.Namespace) -> str:
         )
         findings = find_affected_files(model, code_map, options.folder, options.feature)
         return report.ai_findings(code_map, findings)
+
+
+def _mcp(options: argparse.Namespace) -> str:
+    """Start an MCP server for one project. An AI app runs this command by itself,
+    and stops it at the end. The tools only read the map, and use no network."""
+    try:
+        from find_gaps_quickly.mcp_server import build_server
+    except ModuleNotFoundError as error:
+        if (error.name or "").partition(".")[0] not in {"mcp", "mcp_types"}:
+            raise
+        raise MapError(
+            "This command needs one more package. In the folder of this tool, run: "
+            "uv sync --extra mcp"
+        ) from error
+    map_path = options.map or engine.default_map_path(options.folder)
+    build_server(options.folder, map_path).run()
+    return ""  # printing anything here would disturb the AI app
 
 
 def _at_least_one(typed: str) -> int:

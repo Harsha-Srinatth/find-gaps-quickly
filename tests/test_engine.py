@@ -1,5 +1,6 @@
 """Checks that the map follows the repository and only repeats needed work."""
 
+import sqlite3
 import sys
 import time
 from types import SimpleNamespace
@@ -249,3 +250,17 @@ def test_after_an_error_the_other_files_are_not_read(
         update_map(repo, code_map)
 
     assert len(read) < 150
+
+
+def test_a_problem_right_after_opening_is_explained(repo, tmp_path, monkeypatch):
+    path = tmp_path / "map.db"
+    CodeMap(path).close()
+
+    def broken(*_):
+        raise sqlite3.OperationalError("disk I/O error")
+
+    monkeypatch.setattr(CodeMap, "about", broken)
+
+    with pytest.raises(MapError, match="Cannot read the map"):
+        engine.open_map_to_read(repo, path)
+    path.unlink()  # Windows refuses this while the map is still open

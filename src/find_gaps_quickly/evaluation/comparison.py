@@ -19,7 +19,7 @@ from find_gaps_quickly.evaluation.scoring import Prediction, Score, average
 # What a reader must know before trusting the numbers.
 _CONDITIONS = (
     "The time to make the map is not included.",
-    "Claude Code alone could read and search files, but not run commands.",
+    "Claude Code could read and search files, but not run commands.",
     "Costs are estimates.",
 )
 

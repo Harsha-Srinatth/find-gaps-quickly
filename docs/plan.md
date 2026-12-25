@@ -27,6 +27,8 @@ find-gaps-quickly/
 ├── docs/guide.md              phase 20  what every part is
 ├── src/find_gaps_quickly/
 │   ├── cli.py                 phase 1, finished in 8
+│   ├── __main__.py            phase 25  starts cli.py with `python -m`
+│   ├── mcp_server.py          phase 25  lets AI apps use the map
 │   ├── models.py              phase 3   data shapes
 │   ├── scanner.py             phase 4   finds files
 │   ├── languages/             phase 5
@@ -61,7 +63,7 @@ find-gaps-quickly/
 └── tests/
     └── sample_repo/           phase 4   tiny fake project
 
-Later: mcp/, web/
+Later: web/
 ```
 
 ## Rules that keep it easy to grow
@@ -230,7 +232,7 @@ These phases turn a built tool into a proven one.
 | 22 | More questions | Add features from a second open-source project | At least 40 questions, half for practice | Agree on the project | Done |
 | 23 | Better search | Improve word search with practice questions only, one change at a time | Each change that stays raised the score, and hurt neither project | | Done |
 | 24 | First real AI test | Our agent against Claude Code alone | Both have a score, time and cost | Log in, choose a model | Done |
-| 25 | MCP server | Give Claude Code our map as tools | We know if Claude Code gets better with our map | | Next |
+| 25 | MCP server | Give Claude Code our map as tools | We know if Claude Code gets better with our map | | Done, it did not in our small test. **We stop here and rethink** |
 | 26 | API and tool calls | An adapter with the user's own key, and the provider's own tool calls | Same answers in the same shape, and cost is measured | Create an API key | |
 | 27 | Safe for others | Find secrets before sending code, set a cost limit, test on a very large project | A security review finds nothing serious | | |
 | 28 | Final test | Score the final questions once, through the API | Results are published, good or bad | Agree on the cost | |
@@ -341,9 +343,28 @@ Time and cost are for one question. The cost is what the API would ask. On a Pro
 - **Claude Code alone is strong.** It finds most files without a map, so a map must bring something extra: the missing files, less cost or less time.
 - **The test is fair in one more way now.** We asked Claude Code to read files outside its folder, and it was refused every time. So it cannot find the answers on the disk.
 
+## Claude Code with our map (phase 25)
+
+Measured on 25 December 2026 with the same model, questions and time limit as phase 24. The planned difference is our MCP server and one sentence that tells Claude Code to start with its search. One more thing had to differ: Claude Code's safe mode switches off every MCP server, so we block project instructions and skills with other settings instead. We do not know if this changes the scores.
+
+| | Files found (recall) | Right guesses (precision) | Time | Estimated cost |
+|---|---|---|---|---|
+| **InvenTree** | | | | |
+| Claude Code with our map | 77% | 91% | 18 s | $0.21 |
+| Claude Code alone | 77% | 89% | 16 s | $0.21 |
+| **Polar** | | | | |
+| Claude Code with our map | 93% | 83% | 25 s | $0.36 |
+| Claude Code alone | 93% | 84% | 22 s | $0.38 |
+
+**Result: our map did not help.** Recall was the same in all 10 questions. Precision was better in 1 question and worse in 1. Cost was almost the same, but each answer took 2 to 3 seconds longer.
+
+It really used the map: once in each of the 10 answers, then it read the code itself. With only 5 questions per project, a real difference could stay hidden.
+
+**What this means:** in this small test, neither our agent nor our map beat Claude Code alone at finding files. So we stop here, as planned, and rethink before building more. "Better at predicting files" is not a reason to use this tool today.
+
 ## Which MCP servers and agents we need
 
-- **One MCP server, our own (phase 25).** It has three read-only tools: `search`, `outline` and `connections`. Claude Code can already read files itself. It uses the official `mcp` package, which brings 18 other packages, so it will be an optional install.
+- **One MCP server, our own (phase 25).** It has three read-only tools: `search`, `outline` and `connections`. Claude Code can already read files itself. It uses the official `mcp` package, which brings 29 other packages, so it is an optional install.
 - **No MCP servers from others.** The product only needs the code and the map. Each extra server is one more thing that could leak private code.
 - **No new helper agents now.** The five we have cover building, reviewing, speed, accuracy and documents. Phase 27 adds a `security-checker`.
 - **Tool calls by the AI** exist already, in our own loop in `ai/agent.py`. Phase 26 also tries the provider's own tool calls, and keeps the one that scores better for its cost.

@@ -6,6 +6,7 @@ The command line calls this. A website or MCP server can call it too.
 import hashlib
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -18,7 +19,7 @@ from find_gaps_quickly.languages.base import (
 )
 from find_gaps_quickly.models import SkippedPath, SourceFile
 from find_gaps_quickly.scanner import check_folder, scan
-from find_gaps_quickly.storage import CodeMap, MapError
+from find_gaps_quickly.storage import CodeMap, MapError, OldMapError
 
 # Reading code on 4 threads took 40% less time than on 1. With 8 it was no faster.
 READING_THREADS = 4
@@ -61,14 +62,20 @@ def open_map_to_read(root: Path, map_path: Path) -> CodeMap:
     scan_first = f'Run this first: find-gaps-quickly scan "{root}"'
     if not map_path.is_file():
         raise MapError(f"There is no map of {root} yet.\n{scan_first}")
-    code_map = CodeMap(map_path)
-    saved_root = code_map.about("root")
-    if saved_root == str(root):
-        return code_map
-    code_map.close()
-    if saved_root is None:
-        raise MapError(f"The map {map_path} is empty.\n{scan_first}")
-    raise MapError(f"{map_path} is the map of another folder: {saved_root}")
+    try:
+        code_map = CodeMap(map_path, only_read=True)
+    except OldMapError as error:
+        raise OldMapError(f"{error}\n{scan_first}") from error
+    # This closes the map again, unless we get to pop_all().
+    with ExitStack() as close_later:
+        close_later.enter_context(code_map)
+        saved_root = code_map.about("root")
+        if saved_root is None:
+            raise OldMapError(f"The map {map_path} is empty.\n{scan_first}")
+        if saved_root != str(root):
+            raise MapError(f"{map_path} is the map of another folder: {saved_root}")
+        close_later.pop_all()
+    return code_map
 
 
 def update_map(root: Path, code_map: CodeMap) -> UpdateReport:

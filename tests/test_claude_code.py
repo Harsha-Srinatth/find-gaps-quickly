@@ -220,6 +220,113 @@ def test_a_cmd_file_is_refused_because_it_loses_safety_options(install):
         ask()
 
 
+CONNECTED = {
+    "type": "system",
+    "subtype": "init",
+    "mcp_servers": [{"name": "map", "status": "connected"}],
+}
+
+
+def step(kind, **content):
+    return {"type": kind, "message": {"content": [content]}}
+
+
+def call(number):
+    return step("assistant", type="tool_use", id=number, name="mcp__map__search")
+
+
+def result(number, failed=False):
+    return step("user", type="tool_result", tool_use_id=number, is_error=failed)
+
+
+def ask_with_server(claude, tmp_path, *steps, error=None):
+    text = "\n".join(json.dumps(item, ensure_ascii=False) for item in steps)
+    started = claude(text + "\n", error)
+    reply = ClaudeCode("some-model").ask_about_folder(
+        "Find.", "Which?", SHAPE, 60, tmp_path, ("python", "-m", "tool", "mcp")
+    )
+    return started, reply
+
+
+def test_a_server_can_be_added(claude, tmp_path):
+    started, reply = ask_with_server(
+        claude, tmp_path, CONNECTED, call("a"), result("a"), {"message": None}, GOOD
+    )
+
+    command = started["command"]
+    config = json.loads(command[command.index("--mcp-config") + 1])
+    assert config == {
+        "mcpServers": {"map": {"command": "python", "args": ["-m", "tool", "mcp"]}}
+    }
+    assert command[command.index("--allowedTools") + 1] == "mcp__map"
+    assert {"--restricted", "--strict-mcp-config"} <= set(command)
+    # Safe mode would switch the server off. This is what it blocked for us.
+    assert "--safe-mode" not in command
+    assert "--disable-slash-commands" in command
+    assert started["env"]["CLAUDE_CODE_DISABLE_CLAUDE_MDS"] == "1"
+    assert (reply.data, reply.server_calls) == ({"word": "blue"}, 1)
+
+
+def test_not_using_the_server_is_allowed_but_reported(claude, tmp_path):
+    assert ask_with_server(claude, tmp_path, CONNECTED, GOOD)[1].server_calls == 0
+
+
+def test_a_server_that_started_slowly_is_fine(claude, tmp_path):
+    waiting = CONNECTED | {"mcp_servers": [{"name": "map", "status": "pending"}]}
+
+    _, reply = ask_with_server(
+        claude,
+        tmp_path,
+        waiting,
+        call("a"),
+        result("a", True),
+        call("b"),
+        result("b"),
+        GOOD,
+    )
+
+    assert reply.server_calls == 2
+
+
+def test_rare_line_signs_inside_an_answer_do_not_break_it(claude, tmp_path):
+    answer = GOOD | {"structured_output": {"word": "blue\u2028sky"}}
+
+    _, reply = ask_with_server(claude, tmp_path, CONNECTED, answer)
+
+    assert reply.data == {"word": "blue\u2028sky"}
+
+
+@pytest.mark.parametrize(
+    "steps",
+    [
+        [],
+        [CONNECTED | {"mcp_servers": []}],
+        [CONNECTED | {"mcp_servers": [{"name": "map", "status": "failed"}]}],
+        [CONNECTED | {"mcp_servers": [{"name": "other", "status": "connected"}]}],
+        [CONNECTED, call("a"), result("a", failed=True)],
+        [CONNECTED | {"mcp_servers": [{"name": "map", "status": "pending"}]}],
+    ],
+)
+def test_a_server_that_did_not_work_is_an_error(claude, tmp_path, steps):
+    """Claude Code would still answer, and we would score the wrong thing."""
+    with pytest.raises(AIError, match="could not use the MCP server"):
+        ask_with_server(claude, tmp_path, *steps, GOOD)
+
+
+def test_time_is_only_up_if_the_server_worked(claude, tmp_path):
+    """Running out of time counts as finding nothing. A broken server does not."""
+
+    def run_out(output):
+        error = subprocess.TimeoutExpired("claude", 60, output=output)
+        with pytest.raises(AIError) as raised:
+            ask_with_server(claude, tmp_path, error=error)
+        return raised.type
+
+    assert run_out(json.dumps(CONNECTED).encode() + b'\n{"cut') is UnfinishedError
+    assert run_out(b"") is AIError
+    assert run_out(None) is AIError
+
+
 def test_the_baseline_can_only_read_and_search_in_its_folder(claude, tmp_path):
     started = claude(GOOD)
 

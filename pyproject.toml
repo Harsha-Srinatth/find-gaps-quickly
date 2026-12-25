@@ -13,6 +13,11 @@ dependencies = [
 [project.scripts]
 find-gaps-quickly = "find_gaps_quickly.cli:main"
 
+[project.optional-dependencies]
+mcp = [
+    "mcp>=2.4.1",
+]
+
 # Tells pip and uv how to install the code in src/ as a package.
 [build-system]
 requires = ["uv_build>=0.12.2,<0.13.0"]
@@ -24,6 +29,7 @@ link-mode = "copy"
 
 [dependency-groups]
 dev = [
+    "mcp>=2.4.1",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
 ]
