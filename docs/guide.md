@@ -11,10 +11,11 @@ Read this to understand the whole project. It explains each part, why it is buil
 | Following links | Tried and removed, because it made the score worse |
 | AI agent | Works with a real AI. In a small test it was **not** better than Claude Code alone: a few more right files, more wrong ones, and 2.5 to 4 times the cost |
 | Claude Code baseline | Works with a real AI, and cannot read outside its folder |
-| `design` | Works with a real AI. In a small test, its list of files was as good as that of Claude Code alone. Nobody has judged the quality of the designs yet |
+| `design` | Works with a real AI. In a small test, its list of files was about as good as that of Claude Code alone. Nobody has judged the quality of the designs yet |
+| `suggest` | Works with a real AI, tried once on each project. All places shown in the documents were right. Nobody has judged the ideas yet |
 | MCP server | Works with Claude Code. In a small test, Claude Code did **not** find more files with our map than without it |
 
-These are small practice tests, so do not say this tool is better than another. The numbers are in `plan.md`, phases 21 to 26.
+These are small practice tests, so do not say this tool is better than another. The numbers are in `plan.md`, phases 21 to 27.
 
 ## From a question to an answer
 
@@ -59,6 +60,8 @@ design_report.py       draws before and after, and lists what could break
    ▼
 a Markdown document. The temporary copy is deleted
 ```
+
+`suggest` works the same way, but without a question from you. The AI looks for three places where AI could help, and designs each one.
 
 `engine.py` runs the scan steps in order. `cli.py` reads what you type, and `report.py` turns results into text.
 
@@ -112,11 +115,13 @@ An agent is an AI in a loop: it asks for something, our code does it, and the AI
 
 **The AI proposes, the map checks.** An AI can state things that are not true. So in a design, these parts come from the code and not from the AI: the line numbers, the arrows between existing files, and the list of files and tests that import a changed file. Names of constants and fields are not in the map, so we look for the word in the file and write "found as text". What we cannot find is listed under "Could not be confirmed". The summary, the reasons, the risks and the new files are the AI's ideas. See `ai/designer.py`.
 
-**A copy for the AI.** `design` lets the AI read code by itself, which was cheaper and more precise than our own agent in phase 24. But a project folder can also hold passwords, such as in `.env`. So the AI gets a temporary copy with only the mapped Python files. If a file changed after the last scan, nothing is sent and you are asked to scan again.
+**Evidence for an idea.** An AI can always invent a nice idea. So `suggest` asks for code that shows the need, and we only show evidence whose name we found in the file. It also asks for the simplest way without AI, because that is often enough.
+
+**A copy for the AI.** `design` and `suggest` let the AI read code by itself, which was cheaper and more precise than our own agent in phase 24. But a project folder can also hold passwords, such as in `.env`. So the AI gets a temporary copy with only the mapped Python files. If a file was changed, added or deleted after the last scan, nothing is sent and you are asked to scan again.
 
 **Mermaid.** A small text language for diagrams. GitHub and many editors show it as a picture, and it is still readable as text.
 
-**Adapter.** One small file that hides which AI is used. To add an API key later, add a file next to `ai/claude_code.py` with the same `ask` function. Nothing else needs to change.
+**Adapter.** One small file that hides which AI is used. To add an API key later, add a file next to `ai/claude_code.py` with the same `ask` function, and choose it in `cli.py`. `design` and `suggest` also need `ask_about_folder`, which lets the AI read a folder by itself.
 
 **Recall and precision.** Recall is how many of the right files were found. Precision is how many of the listed files were right. A tool that lists everything has perfect recall and terrible precision, so always look at both.
 
@@ -151,6 +156,7 @@ uv run find-gaps-quickly show path/to/project
 uv run find-gaps-quickly find path/to/project "Let users refund a payment"
 uv run find-gaps-quickly find path/to/project "Let users refund a payment" --ai MODEL
 uv run find-gaps-quickly design path/to/project "Let users refund a payment" --ai MODEL --save refunds.md
+uv run find-gaps-quickly suggest path/to/project --ai MODEL --save ideas.md
 uv run --extra mcp find-gaps-quickly mcp path/to/project
 ```
 
@@ -193,7 +199,7 @@ uv run python -m find_gaps_quickly.evaluation predict benchmarks/inventree.json 
 uv run python -m find_gaps_quickly.evaluation compare benchmarks/inventree.json predictions/words.json predictions/agent.json predictions/map.json predictions/claude.json --first 5
 ```
 
-`claude-code` is Claude Code alone. `claude-code-map` is the same, plus our MCP server. If the server does not work, the test stops with an error, because the answer would come from Claude Code alone. The score also shows in how many answers the map was used.
+`claude-code` is Claude Code alone. `design` scores the files to change of our `design` command. `claude-code-map` is the same, plus our MCP server. If the server does not work, the test stops with an error, because the answer would come from Claude Code alone. The score also shows in how many answers the map was used.
 
 `--first 5` uses only the first 5 practice questions, to save your limits. Leave it out and add `--resume` to ask the rest later. It cannot be used with `--final`.
 
@@ -239,4 +245,4 @@ These are sensible starting points, not measured results. Change one at a time a
 - `claude -p` reports an estimated cost, not your real bill.
 - With `--ai`, parts of your code are sent to Anthropic. The tool says so every time, but it does not look for passwords inside the code first.
 - "What could break" only knows imports. It does not see links through settings, templates, web requests or other languages.
-- `design` does not see files that are not Python, such as the website of a project. The AI is asked to say so under the questions.
+- `design` and `suggest` do not see files that are not Python, such as the website of a project. The AI is asked to say so under the questions.

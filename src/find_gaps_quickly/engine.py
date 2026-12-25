@@ -96,6 +96,11 @@ def copy_code(root: Path, code_map: CodeMap, target: Path) -> None:
     """
     root = root.resolve()
     saved = code_map.fingerprints()
+    scan_again = f'Run this first: find-gaps-quickly scan "{root}"'
+    known = saved.keys() | {item.path for item in code_map.skipped()}
+    new = sorted({file.path for file in scan(root).files} - known)
+    if new:
+        raise MapError(f"{new[0]} is new after the last scan.\n{scan_again}")
 
     def copy(file: SourceFile) -> None:
         source = (root / file.path).resolve()
@@ -106,10 +111,7 @@ def copy_code(root: Path, code_map: CodeMap, target: Path) -> None:
             code = None
         reader = READER_BY_LANGUAGE[file.language]
         if code is None or _fingerprint(reader, code) != saved[file.path]:
-            raise MapError(
-                f"{file.path} changed after the last scan.\n"
-                f'Run this first: find-gaps-quickly scan "{root}"'
-            )
+            raise MapError(f"{file.path} changed after the last scan.\n{scan_again}")
         copied = target / file.path
         copied.parent.mkdir(parents=True, exist_ok=True)
         copied.write_bytes(code)

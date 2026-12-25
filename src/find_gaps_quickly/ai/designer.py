@@ -46,6 +46,31 @@ code.
 {_RULES}"""
 
 
+IDEAS = 3
+
+SUGGEST_INSTRUCTIONS = f"""\
+You find out where AI could be useful in an existing product, and design it.
+First find out what the product does and who uses it. Then suggest exactly {IDEAS} \
+different features that need an AI model, best one first.
+
+A good suggestion solves a problem that users of this product really have, uses data \
+or steps that already exist in the code, and is small enough to try. Do not suggest \
+what the product already does. Do not suggest a general chatbot. If an idea is only a \
+little useful, say so.
+
+For every suggestion:
+- title: a few words.
+- feature: what it does for the user, in one or two sentences.
+- why: why it fits this product, in simple English.
+- evidence: one to four places in the code that show the need or the data. Give the
+  path, an existing name in that file, and what it shows.
+- without_ai: the simplest way to solve the same problem without AI, and when that is
+  good enough.
+- design: how it fits into the code, following the rules below.
+
+{_RULES}"""
+
+
 def _list_of(**fields: Any) -> dict[str, Any]:
     return {"type": "array", "items": _object(**fields)}
 
@@ -68,6 +93,19 @@ DESIGN_SHAPE = _object(
     new_files=_list_of(path=_TEXT, purpose=_TEXT, uses=_TEXTS, used_by=_TEXTS),
     risks=_list_of(text=_TEXT, path=_TEXT, name=_TEXT),
     questions=_TEXTS,
+)
+
+
+SUGGEST_SHAPE = _object(
+    product=_TEXT,
+    ideas=_list_of(
+        title=_TEXT,
+        feature=_TEXT,
+        why=_TEXT,
+        evidence=_list_of(path=_TEXT, name=_TEXT, shows=_TEXT),
+        without_ai=_TEXT,
+        design=DESIGN_SHAPE,
+    ),
 )
 
 
@@ -123,6 +161,50 @@ class Design:
     risks: tuple[Risk, ...]
     questions: tuple[str, ...]
     doubts: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Evidence:
+    """Existing code that shows why an idea fits. The place is checked."""
+
+    place: Place
+    shows: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Idea:
+    """One AI feature that could suit the project."""
+
+    title: str
+    feature: str
+    why: str
+    evidence: tuple[Evidence, ...]
+    without_ai: str
+    design: Design
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Suggestions:
+    product: str  # what the AI thinks the product is
+    ideas: tuple[Idea, ...]
+
+
+def suggest_features(
+    model: Explorer, code_map: CodeMap, root: Path
+) -> tuple[Suggestions, Reply]:
+    """Let the AI read the mapped code and suggest AI features, then check them.
+
+    Raises the same errors as `design_feature`.
+    """
+    return _explore(
+        model,
+        code_map,
+        root,
+        SUGGEST_INSTRUCTIONS,
+        "Where could AI be useful in this product?",
+        SUGGEST_SHAPE,
+        lambda data, copy: _Checker(code_map, root, copy).suggestions(data),
+    )
 
 
 def design_feature(
@@ -190,8 +272,32 @@ class _Checker:
         self._paths = {file.path for file in code_map.files()}
         self._doubts: list[str] = []
 
-    def design(self, data: dict[str, Any]) -> Design:
+    def suggestions(self, data: dict[str, Any]) -> Suggestions:
+        ideas = tuple(map(self._idea, _list(data["ideas"])))
+        if not ideas:
+            raise AIError("The AI had no suggestions")
+        return Suggestions(product=_text(data["product"]), ideas=ideas)
+
+    def _idea(self, data: dict[str, Any]) -> Idea:
         self._doubts = []
+        evidence = []
+        for item in _list(data["evidence"]):
+            shows = _text(item["shows"])
+            place = self.place(item["path"], item["name"], "The evidence")
+            if place and place.name:
+                evidence.append(Evidence(place=place, shows=shows))
+            elif not _text(item["path"]) or not _text(item["name"]):
+                self._doubts.append(f"One piece of evidence names no code: {shows}")
+        return Idea(
+            title=_text(data["title"]),
+            feature=_text(data["feature"]),
+            why=_text(data["why"]),
+            evidence=tuple(evidence),
+            without_ai=_text(data["without_ai"]),
+            design=self.design(data["design"]),
+        )
+
+    def design(self, data: dict[str, Any]) -> Design:
         changes = self._changes(_list(data["changes"]))
         new_files = self._new_files(_list(data["new_files"]))
         risks = tuple(
@@ -323,8 +429,9 @@ class _Checker:
             if not classes:
                 return None
             first = classes[0]
-            last = first + _block_length(lines[first - 1], lines[first:])
-        for pattern in (rf"\s*(self\.)?{word}\s*[:=]", rf".*\b{word}\b"):
+            last = first + _block_length(lines[first - 1 :]) - 1
+        gets_value = rf"{word}\s*(:|=(?!=))"
+        for pattern in (gets_value, rf"\s+(self\.)?{gets_value}", rf".*\b{word}\b"):
             for number, line in enumerate(lines[first:last], start=first + 1):
                 if re.match(pattern, line):
                     return number
@@ -366,10 +473,19 @@ def _is_good_new_path(path: str) -> bool:
     )
 
 
-def _block_length(header: str, after: list[str]) -> int:
-    """Count the lines that belong to a class: empty ones, and those further in."""
-    margin = len(header) - len(header.lstrip())
-    for number, line in enumerate(after):
-        if line.strip() and len(line) - len(line.lstrip()) <= margin:
+def _block_length(lines: list[str]) -> int:
+    """Count the lines of a class, which starts at the first line.
+
+    Its first part can be longer than one line, until every bracket is closed. After
+    that, empty lines and lines further in belong to it.
+    """
+    margin = len(lines[0]) - len(lines[0].lstrip())
+    open_brackets = 0
+    in_header = True
+    for number, line in enumerate(lines):
+        if in_header:
+            open_brackets += sum(map(line.count, "([{")) - sum(map(line.count, ")]}"))
+            in_header = open_brackets > 0
+        elif line.strip() and len(line) - len(line.lstrip()) <= margin:
             return number
-    return len(after)
+    return len(lines)

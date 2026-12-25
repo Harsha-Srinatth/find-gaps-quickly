@@ -49,7 +49,7 @@ find-gaps-quickly/
 │   │   ├── base.py                      rules every provider follows
 │   │   ├── claude_code.py               asks Claude with `claude -p`
 │   │   ├── agent.py           phase 17  the agent inside the product
-│   │   └── designer.py        phase 26  designs a feature, and checks it
+│   │   └── designer.py        phase 26  designs and suggests features, and checks them
 │   └── evaluation/            phase 9   the accuracy test
 │       ├── features.py                  questions and answers
 │       ├── history.py                   gets old code and answers from Git
@@ -236,12 +236,12 @@ These phases turn a built tool into a proven one.
 | 24 | First real AI test | Our agent against Claude Code alone | Both have a score, time and cost | Log in, choose a model | Done |
 | 25 | MCP server | Give Claude Code our map as tools | We know if Claude Code gets better with our map | | Done, it did not in our small test. So we changed direction, see below |
 | 26 | Design a feature | One command that shows a feature before and after, the files to change, what could break and what to decide | Every file and name is checked in the map, and what we cannot confirm is kept apart | | Done |
-| 27 | Where AI fits | Three AI features that suit the project, each with a design | Each suggestion points to real code that shows why it fits | | Next |
+| 27 | Where AI fits | Three AI features that suit the project, each with a design | Each suggestion points to real code that shows why it fits | | Done |
 | 28 | API and tool calls | An adapter with the user's own key, and the provider's own tool calls | Same answers in the same shape, and cost is measured | Create an API key | |
 | 29 | Safe for others | Find secrets before sending code, set a cost limit, test on a very large project | A security review finds nothing serious | | |
 | 30 | Final test | Score the final questions once, through the API | Results are published, good or bad | Agree on the cost | |
 
-**New direction after phase 25.** The rule was to stop and rethink if neither our agent nor the MCP server beat Claude Code alone. Neither did. Claude Code already predicts files well, so we no longer build a better list of files. Phases 26 and 27 build what a list does not give: the design before and after, what could break, and where AI fits. The AI proposes, and our map checks. The old phases 26 to 28 became 28 to 30, because two of them need a paid API key.
+**New direction after phase 25.** The rule was to stop and rethink if neither our agent nor the MCP server beat Claude Code alone. Neither did. In our small test, Claude Code alone already predicted files well, so we no longer build a better list of files. Phases 26 and 27 build what a list does not give: the design before and after, what could break, and where AI fits. The AI proposes, and our map checks. The old phases 26 to 28 became 28 to 30, because two of them need a paid API key.
 
 **Not tested yet:** if people find these designs useful. Show some to real developers before building much more.
 
@@ -379,10 +379,23 @@ It really used the map: once in each of the 10 answers, then it read the code it
 | `design` | 100% | 71% | 77 s | $0.65 |
 | Claude Code alone, only a list | 100% | 73% | 20 s | $0.38 |
 
-**Result: the list did not get worse.** `design` found the same share of files in all 6 questions, and was less precise in one. It is 3 to 4 times slower and costs about 2 times as much. These are only 3 questions per project.
+**Result: the list was about as good.** `design` found the same share of files in all 6 questions, and was less precise in one. It is 3 to 4 times slower and costs about 2 times as much. These are only 3 questions per project.
 
 - **This says nothing about the quality of the designs.** We have no test for the summary, the risks or the new files. A person must judge them.
 - **The first two real designs showed what to fix.** Constants such as `INVENTREE_API_VERSION` were "not confirmed", because the map only knows functions and classes. Now we also look for the word in the file. Boxes for folders made the diagram hard to read, so the folder is now part of each name.
+
+## Where AI fits (phase 27)
+
+`suggest` asks for three AI features that suit the project. Each needs evidence in the code, the simplest way without AI, and a full design. Tried on 25 December 2026 with Claude Opus 5.6, once per project:
+
+| Project | Ideas | Time | Estimated cost |
+|---|---|---|---|
+| InvenTree | Read supplier quotes into order lines, fill part parameters from a datasheet, suggest parts for unmatched import rows | 123 s | $1.20 |
+| Polar | Draft the answer when a customer takes a payment back through the bank, themes in cancellation comments, a usage meter from a plain sentence | 171 s | $1.66 |
+
+**What we checked:** the two suggestion documents and the first two designs name 86 places in the code, such as a function with its line. A separate script compared each one with the file: all 86 were right. This shows that the places are real, not that every sentence about them is true.
+
+**What we do not know:** if the ideas are good. Nobody who knows these products has read them. Showing them to a few developers is the next real test, and no more code can replace it.
 
 ## Which MCP servers and agents we need
 

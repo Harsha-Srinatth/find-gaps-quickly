@@ -10,10 +10,15 @@ import pytest
 
 from find_gaps_quickly import cli, engine
 from find_gaps_quickly.ai.base import AIError, Reply
-from find_gaps_quickly.ai.designer import DESIGN_SHAPE, design_feature
+from find_gaps_quickly.ai.designer import (
+    DESIGN_SHAPE,
+    SUGGEST_SHAPE,
+    design_feature,
+    suggest_features,
+)
 from find_gaps_quickly.cli import main
 from find_gaps_quickly.design_report import _label as design_label
-from find_gaps_quickly.design_report import design_report
+from find_gaps_quickly.design_report import design_report, suggestions_report
 from find_gaps_quickly.evaluation.predict import design_tool
 from find_gaps_quickly.storage import MapError
 
@@ -102,6 +107,19 @@ def test_the_ai_sees_only_the_mapped_files(repo, scan, write):
     assert (model.question, model.shape) == ("Feature:\nRefunds", DESIGN_SHAPE)
 
 
+def test_a_file_that_the_scan_skipped_is_not_new(repo, scan):
+    """Otherwise, one unreadable file would block the command forever."""
+    (repo / "odd.py").write_bytes("x = 1".encode("utf-16"))
+    path = scan()
+    model = PretendClaude()
+
+    with engine.open_map_to_read(repo, path) as code_map:
+        assert [item.path for item in code_map.skipped()] == ["odd.py"]
+        design_feature(model, code_map, repo, "Refunds")
+
+    assert "odd.py" not in model.seen
+
+
 def test_the_copy_is_deleted_after_an_error(repo, scan):
     def fail(folder):
         raise AIError("No answer")
@@ -162,19 +180,22 @@ def test_a_folder_that_became_a_link_is_never_followed(repo, scan, tmp_path):
     assert not hasattr(model, "seen")
 
 
-@pytest.mark.parametrize("change", ["edited", "deleted"])
+@pytest.mark.parametrize("change", ["edited", "deleted", "added"])
 def test_an_old_map_is_refused_before_anything_is_sent(repo, scan, write, change):
     """The line numbers would be wrong."""
     path = scan()
     if change == "edited":
         write(repo / "shop/cart.py", "x = 1\n")
-    else:
+    elif change == "deleted":
         (repo / "shop/cart.py").unlink()
+    else:
+        (repo / "shop/cart.py").rename(repo / "cart.py")
+        write(repo / "shop/cart.py", (repo / "cart.py").read_text(encoding="utf-8"))
     model = PretendClaude()
 
     with (
         engine.open_map_to_read(repo, path) as code_map,
-        pytest.raises(MapError, match=r"shop/cart.py changed after the last scan"),
+        pytest.raises(MapError, match=r"cart.py (changed|is new) after the last scan"),
     ):
         design_feature(model, code_map, repo, "Refunds")
 
@@ -228,6 +249,22 @@ def test_invented_names_are_never_shown_as_found(design, repo, write, name):
 
     assert made.doubts == (f"The name {name} is not in order.py.",)
     assert "found as text" not in text
+
+
+def test_fields_are_found_in_every_kind_of_class(design, repo, write):
+    code = "@frozen\nclass Order(\n    Base,\n):\n\n    paid: bool\n"
+    write(repo / "order.py", code)
+    change = {"path": "order.py", "names": ["Order.paid"], "what": "x"}
+
+    assert "`Order.paid` at `order.py:6`, found" in design(changes=[change])[1]
+
+
+def test_a_constant_is_not_mixed_up_with_an_argument(design, repo, write):
+    code = "call(\n    LIMIT=5,\n)\nif LIMIT == 2: pass\nLIMIT == 3\nLIMIT: int = 3\n"
+    write(repo / "limits.py", code)
+    change = {"path": "limits.py", "names": ["LIMIT"], "what": "x"}
+
+    assert "`LIMIT` at `limits.py:6`, found" in design(changes=[change])[1]
 
 
 def test_names_in_broken_code_are_unsure(design, repo, write):
@@ -500,7 +537,8 @@ def test_the_shape_follows_the_rules_for_providers():
             check(shape["items"])
 
     check(DESIGN_SHAPE)
-    json.dumps(DESIGN_SHAPE)
+    check(SUGGEST_SHAPE)
+    json.dumps(SUGGEST_SHAPE)
 
 
 def test_the_accuracy_test_scores_the_files_to_change(repo, scan):
@@ -508,6 +546,100 @@ def test_the_accuracy_test_scores_the_files_to_change(repo, scan):
         found = design_tool(PretendClaude())(code_map, repo, "Refunds")
 
     assert (found.files, found.cost_usd) == (("shop/cart.py",), 0.25)
+
+
+# Suggestions
+
+IDEA = {
+    "title": "Explain a refund",
+    "feature": "Writes a friendly message.",
+    "why": "Customers ask about payments.",
+    "evidence": [{"path": "shop/payments.py", "name": "pay", "shows": "A short text."}],
+    "without_ai": "A fixed text is enough for most shops.",
+    "design": GOOD,
+}
+
+
+@pytest.fixture
+def suggest(repo, scan):
+    def run_suggest(*ideas, **other):
+        data = {"product": "A small shop.", "ideas": list(ideas)} | other
+        with engine.open_map_to_read(repo, scan()) as code_map:
+            model = PretendClaude(data)
+            found, reply = suggest_features(model, code_map, repo)
+            assert model.shape == SUGGEST_SHAPE
+            return found, suggestions_report(code_map, found, reply)
+
+    return run_suggest
+
+
+def test_a_suggestion_has_evidence_and_a_way_without_ai(suggest):
+    _, text = suggest(IDEA, IDEA | {"title": "Second"})
+
+    assert "as the AI understands it:** A small shop." in text
+    assert "## 1. Explain a refund\n\nWrites a friendly message." in text
+    assert "- `pay` at `shop/payments.py:8`: A short text." in text
+    assert "**Without AI:** A fixed text is enough for most shops." in text
+    assert "### Files to change (1)" in text
+    assert "## 2. Second" in text
+    assert text.count("```mermaid") == 4
+    assert "Nothing that we could confirm" not in text
+
+
+@pytest.mark.parametrize(
+    ("path", "name", "doubt"),
+    [
+        ("gone.py", "x", "The evidence names gone.py, which is not in the map."),
+        ("app.py", "sell", "The name sell is not in app.py."),
+        ("app.py", "", "One piece of evidence names no code: Proof."),
+        ("", "", "One piece of evidence names no code: Proof."),
+    ],
+)
+def test_evidence_must_be_code_that_exists(suggest, path, name, doubt):
+    bad = {"path": path, "name": name, "shows": "Proof."}
+
+    found, text = suggest(IDEA | {"evidence": [bad]}, IDEA)
+
+    assert found.ideas[0].evidence == ()
+    assert "Nothing that we could confirm. Be careful" in text
+    assert "Proof." not in text.partition("Could not be confirmed")[0]
+    assert found.ideas[0].design.doubts == (doubt,)
+    assert found.ideas[1].design.doubts == ()  # each idea has its own doubts
+
+
+def test_every_text_of_a_suggestion_stays_plain_text(suggest):
+    bad = "![x](http://bad.example/?q=1)"
+    evidence = [{"path": "app.py", "name": "main", "shows": bad}]
+    texts = dict.fromkeys(("title", "feature", "why", "without_ai"), bad)
+
+    _, text = suggest(IDEA | texts | {"evidence": evidence}, product=bad)
+
+    assert text.count("bad.example") == 6
+    assert "bad.example" not in re.sub(r"`[^`\n]*`", "", text)
+    assert "This is a proposal by an AI." in text
+
+
+def test_missing_parts_are_pointed_out(suggest):
+    """A paid answer is still shown, but it must not look complete."""
+    _, text = suggest(IDEA | {"title": " ", "why": ""})
+
+    assert "The AI gave 1 instead of 3 ideas." in text
+    assert text.count("(the AI wrote nothing here)") == 2
+    assert "instead of" not in suggest(IDEA, IDEA, IDEA)[1]
+
+
+@pytest.mark.parametrize(
+    ("ideas", "message"),
+    [
+        ([], "no suggestions"),
+        ([IDEA | {"design": None}], "a shape we cannot use"),
+        ([IDEA | {"evidence": {}}], "a shape we cannot use"),
+        ([{}], "a shape we cannot use"),
+    ],
+)
+def test_unusable_suggestions_are_an_error(suggest, ideas, message):
+    with pytest.raises(AIError, match=message):
+        suggest(*ideas)
 
 
 # The command
@@ -526,8 +658,8 @@ def command(repo, scan, capsys, monkeypatch):
     monkeypatch.setattr(cli, "ClaudeCode", Claude)
     path = scan()
 
-    def run(*extra):
-        arguments = ["design", repo, "Refunds", "--ai", "m", "--map", path, *extra]
+    def run(*extra, command=("design", repo, "Refunds")):
+        arguments = [*command, "--ai", "m", "--map", path, *extra]
         code = main([str(argument) for argument in arguments])
         output = capsys.readouterr()
         return code, output.out, output.err, asked
@@ -578,3 +710,17 @@ def test_a_paid_answer_is_not_lost_when_saving_fails(command, tmp_path, monkeypa
     assert code == 0
     assert text.startswith("# Design")
     assert "Could not save" in message
+
+
+def test_the_suggest_command(command, repo, tmp_path, monkeypatch):
+    data = {"product": "A small shop.", "ideas": [IDEA]}
+    monkeypatch.setattr(PretendClaude.__init__, "__defaults__", (data,))
+    file = tmp_path / "ideas.md"
+
+    code, text, warning, _ = command("--save", file, command=("suggest", repo))
+
+    assert code == 0
+    assert text.startswith("# Where AI could fit\n")
+    assert "can now read every Python file" in warning
+    assert file.read_text(encoding="utf-8") == text
+    assert command("--save", file, command=("suggest", repo))[0] == 1

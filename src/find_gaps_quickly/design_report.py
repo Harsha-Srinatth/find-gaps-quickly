@@ -10,13 +10,18 @@ from collections import defaultdict
 from collections.abc import Iterable, Sequence
 
 from find_gaps_quickly.ai.base import Reply
-from find_gaps_quickly.ai.designer import Design, Name, Place
+from find_gaps_quickly.ai.designer import IDEAS, Design, Idea, Name, Place, Suggestions
 from find_gaps_quickly.models import Certainty
 from find_gaps_quickly.paths import is_test
 from find_gaps_quickly.report import safe_text
 from find_gaps_quickly.storage import CodeMap
 
 FILES_SHOWN = 10
+_WARNING = (
+    "This is a proposal by an AI. File names, line numbers and arrows between "
+    "existing files were checked in the code. Everything else is a guess, so read it "
+    "before you use it."
+)
 
 
 def design_report(code_map: CodeMap, feature: str, design: Design, reply: Reply) -> str:
@@ -27,14 +32,52 @@ def design_report(code_map: CodeMap, feature: str, design: Design, reply: Reply)
             "",
             f"**Feature:** {_plain(feature)}",
             "",
-            "This is a proposal by an AI. File names, line numbers and arrows between "
-            "existing files were checked in the code. Everything else is a guess, so "
-            "read it before you use it.",
+            _WARNING,
             "",
             *design_sections(code_map, design, level=2),
             *footer(code_map, reply),
         ]
     )
+
+
+def suggestions_report(code_map: CodeMap, found: Suggestions, reply: Reply) -> str:
+    """AI features that could suit the project, as a Markdown document."""
+    lines = [
+        "# Where AI could fit",
+        "",
+        _WARNING,
+        "",
+        f"**The product, as the AI understands it:** {_plain(found.product)}",
+        "",
+        "If this is wrong, do not trust the ideas either.",
+        "",
+    ]
+    if len(found.ideas) != IDEAS:
+        lines += [f"The AI gave {len(found.ideas)} instead of {IDEAS} ideas.", ""]
+    for number, idea in enumerate(found.ideas, start=1):
+        lines += _idea_sections(code_map, idea, number)
+    return safe_text([*lines, *footer(code_map, reply)])
+
+
+def _idea_sections(code_map: CodeMap, idea: Idea, number: int) -> list[str]:
+    return [
+        f"## {number}. {_plain(idea.title)}",
+        "",
+        _plain(idea.feature),
+        "",
+        f"**Why it fits:** {_plain(idea.why)}",
+        "",
+        "**What shows this in the code:**",
+        "",
+        *(
+            [f"- {_place(item.place)}: {_plain(item.shows)}" for item in idea.evidence]
+            or ["- Nothing that we could confirm. Be careful with this idea."]
+        ),
+        "",
+        f"**Without AI:** {_plain(idea.without_ai)}",
+        "",
+        *design_sections(code_map, idea.design, level=3),
+    ]
 
 
 def design_sections(code_map: CodeMap, design: Design, level: int) -> list[str]:
@@ -188,9 +231,11 @@ def _boxes(numbers: dict[str, str], paths: Iterable[str]) -> list[str]:
 
 
 def _about(place: Place | None) -> str:
-    if place is None:
-        return ""
-    return f" ({_name(place.name) if place.name else _code(place.path)})"
+    return f" ({_place(place)})" if place else ""
+
+
+def _place(place: Place) -> str:
+    return _name(place.name) if place.name else _code(place.path)
 
 
 def _name(name: Name) -> str:
@@ -204,6 +249,8 @@ def _plain(text: str) -> str:
     Code can contain hidden instructions for the AI. A picture or link in its answer
     could then send private data to someone when the document is opened.
     """
+    if not text.strip():
+        return "(the AI wrote nothing here)"
     words = [
         # Many viewers turn every web address into a link, but not in code marks.
         _code(word) if re.search(r"://|www\.", word, re.IGNORECASE) else _escaped(word)

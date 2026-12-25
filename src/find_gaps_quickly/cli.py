@@ -15,8 +15,8 @@ from find_gaps_quickly import engine, report
 from find_gaps_quickly.ai.agent import find_affected_files
 from find_gaps_quickly.ai.base import AIError
 from find_gaps_quickly.ai.claude_code import ClaudeCode
-from find_gaps_quickly.ai.designer import design_feature
-from find_gaps_quickly.design_report import design_report
+from find_gaps_quickly.ai.designer import design_feature, suggest_features
+from find_gaps_quickly.design_report import design_report, suggestions_report
 from find_gaps_quickly.search.keywords import rank_files
 from find_gaps_quickly.storage import MapError
 
@@ -29,8 +29,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog=PROGRAM_NAME,
         description=(
             "Shows where an AI feature fits in an existing codebase "
-            "and which files it affects. For now, it maps a Python project, and "
-            "lists files that a feature may affect."
+            "and which files it affects. For now, it only reads Python projects."
         ),
     )
     parser.add_argument(
@@ -70,6 +69,13 @@ def build_parser() -> argparse.ArgumentParser:
     )
     design.set_defaults(run=_design)
 
+    suggest = commands.add_parser(
+        "suggest",
+        help="let an AI suggest where AI could fit in the project",
+        description=_suggest.__doc__,
+    )
+    suggest.set_defaults(run=_suggest)
+
     mcp = commands.add_parser(
         "mcp",
         help="let an AI app such as Claude Code use the saved map",
@@ -77,7 +83,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     mcp.set_defaults(run=_mcp)
 
-    for command in (scan, show, find, design, mcp):
+    for command in (scan, show, find, design, suggest, mcp):
         command.add_argument("folder", type=Path, help="the project folder")
         command.add_argument(
             "--map",
@@ -99,19 +105,20 @@ def build_parser() -> argparse.ArgumentParser:
         help="let this Claude model look for the files. Sends parts of your code "
         "to Anthropic, through Claude Code",
     )
-    design.add_argument(
-        "--ai",
-        metavar="MODEL",
-        required=True,
-        help="the Claude model that makes the design. Sends parts of your code to "
-        "Anthropic, through Claude Code",
-    )
-    design.add_argument(
-        "--save",
-        type=Path,
-        metavar="FILE",
-        help="also save the design as a new Markdown file, outside the project",
-    )
+    for command in (design, suggest):
+        command.add_argument(
+            "--ai",
+            metavar="MODEL",
+            required=True,
+            help="the Claude model to use. Sends parts of your code to "
+            "Anthropic, through Claude Code",
+        )
+        command.add_argument(
+            "--save",
+            type=Path,
+            metavar="FILE",
+            help="also save the result as a new Markdown file, outside the project",
+        )
     return parser
 
 
@@ -200,6 +207,20 @@ def _design(options: argparse.Namespace) -> str:
         _warn_about_sending(model)
         design, reply = design_feature(model, code_map, options.folder, options.feature)
         return _saved(design_report(code_map, options.feature, design, reply), options)
+
+
+def _suggest(options: argparse.Namespace) -> str:
+    """Suggest three AI features that suit the project, each with a design and the
+    simplest way without AI. It works like "design": an AI reads a copy of your Python
+    files, and the saved map checks its answer. Scan first."""
+    if options.save:
+        engine.check_new_document(options.folder, options.save)
+    map_path = options.map or engine.default_map_path(options.folder)
+    with engine.open_map_to_read(options.folder, map_path) as code_map:
+        model = ClaudeCode(options.ai)
+        _warn_about_sending(model)
+        found, reply = suggest_features(model, code_map, options.folder)
+        return _saved(suggestions_report(code_map, found, reply), options)
 
 
 def _warn_about_sending(model: ClaudeCode) -> None:
