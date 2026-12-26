@@ -13,11 +13,11 @@ from pathlib import Path, PurePath
 
 from find_gaps_quickly import engine, report
 from find_gaps_quickly.ai.agent import find_affected_files
-from find_gaps_quickly.ai.base import AIError
 from find_gaps_quickly.ai.claude_code import ClaudeCode
 from find_gaps_quickly.ai.designer import design_feature, suggest_features
 from find_gaps_quickly.design_report import design_report, suggestions_report
 from find_gaps_quickly.search.keywords import rank_files
+from find_gaps_quickly.start import PROBLEMS, start
 from find_gaps_quickly.storage import MapError
 
 PROGRAM_NAME = "find-gaps-quickly"
@@ -38,6 +38,23 @@ def build_parser() -> argparse.ArgumentParser:
         version=f"{PROGRAM_NAME} {version(PROGRAM_NAME)}",
     )
     commands = parser.add_subparsers(title="commands", metavar="")
+
+    start = commands.add_parser(
+        "start",
+        help="begin here: choose a project and ask questions about it",
+        description=_start.__doc__,
+    )
+    start.add_argument(
+        "project",
+        nargs="?",
+        help="a folder, or the link of a public GitHub project (asks if left out)",
+    )
+    start.add_argument(
+        "--ai",
+        metavar="MODEL",
+        help="the Claude model to use (asks if left out)",
+    )
+    start.set_defaults(run=_start)
 
     scan = commands.add_parser(
         "scan", help="read a project and save its map", description=_scan.__doc__
@@ -142,13 +159,30 @@ def main(argv: Sequence[str] | None = None) -> int:
     except BrokenPipeError:
         # The reader stopped early, as in "show . | head". That is not an error.
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
-    except (AIError, MapError, OSError) as error:
+    except PROBLEMS as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
-        print("Stopped. Nothing from this scan was saved.", file=sys.stderr)
+        about_scan = (
+            " Nothing from this scan was saved." if options.run is _scan else ""
+        )
+        print(f"Stopped.{about_scan}", file=sys.stderr)
         return 130
     return 0
+
+
+def _start(options: argparse.Namespace) -> str:
+    """Choose a project, and ask questions about it step by step. A project from
+    GitHub is downloaded to your home folder, and never run. Nothing is sent to an AI
+    before you agree."""
+    parser = build_parser()
+
+    def run(command: list[str]) -> None:
+        chosen = parser.parse_args(command)
+        print(chosen.run(chosen), flush=True)
+
+    start(options.project, options.ai, run)
+    return ""
 
 
 def _scan(options: argparse.Namespace) -> str:

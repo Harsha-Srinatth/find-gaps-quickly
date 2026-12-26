@@ -10,12 +10,12 @@ from pathlib import Path
 ROOT = Path(__file__).parent.parent
 
 # Starting other programs is slow, so the tests that do it run next to the others.
-GIT_TESTS = "tests/test_evaluation.py"
+GIT_TESTS = ["tests/test_evaluation.py", "tests/test_downloads.py"]
 SERVER_TESTS = "tests/test_mcp_server.py"
 
 CHECKS = {
-    "tests": ["pytest", "-q", f"--ignore={GIT_TESTS}", f"--ignore={SERVER_TESTS}"],
-    "tests with Git": ["pytest", "-q", GIT_TESTS],
+    "tests": ["pytest", "-q", *(f"--ignore={x}" for x in [*GIT_TESTS, SERVER_TESTS])],
+    "tests with Git": ["pytest", "-q", *GIT_TESTS],
     "tests of the server": ["pytest", "-q", SERVER_TESTS],
     "mistakes": ["ruff", "check", "."],
     "formatting": ["ruff", "format", "--check", "."],

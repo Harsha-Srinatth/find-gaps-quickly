@@ -118,6 +118,10 @@ An agent is an AI in a loop: it asks for something, our code does it, and the AI
 
 **Evidence for an idea.** An AI can always invent a nice idea. So `suggest` asks for code that shows the need, with one whole line as a quote. We search for that exact line, because part of a line can mean the opposite: `if is_admin` is also in `if is_admin_disabled`. We only show evidence that is really there. This proves the line, not the sentence about it. It also asks for the simplest way without AI, because that is often enough.
 
+**The guided start.** `start.py` holds only the conversation. Each answer becomes a normal command, such as `design`, and `cli.py` runs it. So there is only one version of the logic. One difference: before an AI question, `start` updates the map by itself, while the typed command asks you to scan again.
+
+**Safe downloads.** `downloads.py` lets Git get only the newest version of a public project (a "shallow clone"). Git gets an empty home folder and none of the settings of your computer, so it finds no saved login. That way it cannot open a private project by accident, for example with a work account. A new version is downloaded completely, and then takes the place of the old folder. So a stopped update never leaves a mix of two versions. If you changed or added a file in that folder, it is left alone and you get a message. The downside: each update downloads the whole project again.
+
 **Names in sentences.** A made-up function name in a sentence looks as sure as a real one. So we look for words that look like code, such as `refund_rows`, `RefundService` or `refund()`, in all mapped files. Names that are nowhere are listed under "Could not be confirmed". They can be good new names, or mistakes.
 
 **A copy for the AI.** `design` and `suggest` let the AI read code by itself, which was cheaper and more precise than our own agent in phase 24. But a project folder can also hold passwords, such as in `.env`. So the AI gets a copy with only the mapped Python files. It stays in `.find-gaps-quickly/copies` in your home folder, and only changed files are written again. A new copy each time was slow: the first read of 2,839 new files took 15 to 33 seconds on Windows, and the next read less than a second. Virus checks are the likely reason. This only helps from the second question on. The downside is a second copy of the code on your disk. If two questions about one project run at the same time, the second one is refused, because it could change the files while the first AI reads them. `locks.py` does this. Links inside the copy are removed and never followed, because they could lead back to your project. The map is also frozen in memory while the AI works, so a new scan cannot mix old and new line numbers. The accuracy test also leaves one copy for each question, so you can delete that folder afterwards. If a file was changed, added or deleted after the last scan, nothing is sent and you are asked to scan again.
@@ -136,6 +140,8 @@ An agent is an AI in a loop: it asks for something, our code does it, and the AI
 | `paths.py` | Says if a path is a test or a database migration |
 | `programs.py` | Finds `claude` and `git` safely |
 | `locks.py` | Lets only one program at a time use a copy |
+| `start.py` | The guided start: asks questions, and runs the other commands |
+| `downloads.py` | Gets a public project from GitHub. Runs nothing from it |
 | `scanner.py` | Finds files |
 | `languages/` | One reader per language. Only Python for now |
 | `storage.py` | The only file that uses SQLite |
@@ -155,6 +161,8 @@ An agent is an AI in a loop: it asks for something, our code does it, and the AI
 For users:
 
 ```
+uv run find-gaps-quickly start
+uv run find-gaps-quickly start https://github.com/owner/project
 uv run find-gaps-quickly scan path/to/project
 uv run find-gaps-quickly show path/to/project
 uv run find-gaps-quickly find path/to/project "Let users refund a payment"
@@ -220,6 +228,7 @@ Change one thing, run the test, see it fail, then undo it.
 | `cancel_futures=True` to `False` | `engine.py` | `uv run pytest tests/test_engine.py` | One test fails: files are still read after an error |
 | `if path in real` to `if True` | `ai/agent.py` | `uv run pytest tests/test_agent.py` | A file that is not in the map gets through, so a test fails |
 | `FOLDER_SHARE = 0.5` to `0` | `search/keywords.py` | `uv run pytest tests/test_search.py` | A file no longer gains from its folder, so one test fails |
+| `"HOME": empty` to `"HOME2": empty` | `downloads.py` | `uv run pytest tests/test_downloads.py` | A saved login is sent to a pretend GitHub, so a test fails |
 | The first `if line:` to `if True:` | `ai/designer.py` | `uv run pytest tests/test_design.py` | Evidence with an invented quote gets through, so tests fail |
 | `size + needed > max_letters` to `size > max_letters` | `search/outline.py` | `uv run pytest tests/test_search.py` | The outline goes over its limit, so tests fail |
 
@@ -239,6 +248,7 @@ These are sensible starting points, not measured results. Change one at a time a
 
 ## Known weak points
 
+- `start` downloads all files of the newest version of a project, also files that we do not read. This can be slow for a very large project. Code that the project takes from another Git project (a submodule) is not downloaded, so it is missing from the map.
 - `find` leaves out tests and numbered database migrations.
 - Word search is weak on Polar, a larger project with generated code: 36% of the changed files with 10 guesses.
 - The path and folder points were chosen with the 20 practice questions, so the practice scores are probably too good. We do not know by how much.

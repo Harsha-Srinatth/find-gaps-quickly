@@ -4,7 +4,7 @@
 
 A tool that will show where an AI feature fits in an existing codebase, and which files it will affect, before anyone writes code.
 
-**What works today:** it maps a Python project. It finds the files, reads their functions, classes and imports, and shows which files depend on each other. It can also list files that a new feature may affect, design a feature before anyone writes code, and suggest where AI could fit. Nothing leaves your computer unless you add `--ai` or connect it to an AI app.
+**What works today:** it maps a Python project. It finds the files, reads their functions, classes and imports, and shows which files depend on each other. It can also list files that a new feature may affect, design a feature before anyone writes code, and suggest where AI could fit. No code leaves your computer unless you ask an AI or connect it to an AI app.
 
 **The tool is free.** It has no price and no account of its own. `scan`, `show` and `find` need nothing else. The commands with `--ai` need Claude Code and your own Claude login. They count towards the limits of your plan, and you pay for that plan yourself.
 
@@ -26,6 +26,23 @@ pip install .
 ```
 
 ## Use it
+
+Begin here. It asks for a project, scans it, and then asks what you want to know:
+
+```
+uv run find-gaps-quickly start
+```
+
+You can also give the project directly, as a folder or as the link of a public GitHub project:
+
+```
+uv run find-gaps-quickly start path/to/project
+uv run find-gaps-quickly start https://github.com/owner/project
+```
+
+A project from GitHub is saved in `.find-gaps-quickly/projects` in your home folder. This needs [Git](https://git-scm.com/). The code of the project is never run, and your saved GitHub logins are not used. The next time, it gets the newest version. If that fails, it tells you and uses the version you have. For a private project, download it yourself and use its folder. Before anything is sent to an AI, you are asked to agree. Add `--ai MODEL` to choose the Claude model at the start.
+
+After the scan, `start` runs the commands below for you, and shows you each one. You can also type them yourself:
 
 ```
 uv run find-gaps-quickly scan path/to/project

@@ -44,6 +44,8 @@ find-gaps-quickly/
 │   ├── paths.py               phase 13  spots tests and migrations
 │   ├── programs.py            phase 22  finds claude and git safely
 │   ├── locks.py               phase 27  one program at a time per copy
+│   ├── start.py               phase 27  the guided start
+│   ├── downloads.py           phase 27  gets a public project from GitHub
 │   ├── search/                phase 13  finds files without AI
 │   │   ├── words.py                     splits names into words
 │   │   ├── keywords.py                  ranks files by words
@@ -422,6 +424,16 @@ Done on 26 December 2026, before the paid phases.
 **Did the list of files get worse?** We repeated the 6 practice questions from phase 26. `design` found the same share of files in all 6. Precision stayed 100% on InvenTree and went from 71% to 67% on Polar, because of one question. With so few questions, that can be chance.
 
 `docs/how-it-works.md` describes the whole journey of a user, and what is missing.
+
+## The guided start (after phase 27)
+
+Done on 26 December 2026. `start` closes the biggest gap in the journey of a user: before, they had to download a project, scan it, and know which command comes next.
+
+- **It uses the other commands for the real work.** So there is no second version of the logic to test and keep the same.
+- **Public GitHub projects only.** A private one needs a login, and we do not want to handle passwords or tokens now.
+- **What the review changed.** The first version updated a download in place. A stopped update could mix two versions, and Git still found a login in a `.netrc` file. Now a new version replaces the whole folder, and Git runs without any settings or logins from the computer.
+- **The user chooses the AI model.** We have not decided on a default.
+- **Tried with one real project:** itsdangerous, a small library with 15 Python files, from the link to a saved design. We have not tried a very large project, and no new user has tried it yet.
 
 ## Which MCP servers and agents we need
 

@@ -2,15 +2,23 @@
 
 This page follows one user from the first step to the result. It shows what they do, what they can ask, what happens inside, and what is still missing.
 
-**In one sentence:** you point the tool at a Python project on your computer, it saves a map of the code (its files, functions, and which file uses which), and you get a design that points to real places in your code before anyone writes anything.
+**In one sentence:** you give the tool a Python project, as a folder or a public GitHub link. It saves a map of the code (its files, functions, and which file uses which), and you get a design that points to real places in your code before anyone writes anything.
 
-**The tool is free.** It has no price and no account of its own. `scan`, `show` and `find` need nothing else. The commands with `--ai` need Claude Code and your own Claude login. They count towards the limits of your plan, and you pay for that plan yourself.
+**The tool is free.** It has no price and no account of its own. `scan`, `show` and `find` need nothing else. A GitHub link needs Git. The commands with `--ai` need Claude Code and your own Claude login. They count towards the limits of your plan, and you pay for that plan yourself.
 
 ## The journey
 
+One command leads through the first four steps:
+
+```
+uv run find-gaps-quickly start
+```
+
+It asks for the project, scans it, and shows a menu. Before anything is sent to an AI, it says so and waits for a yes. It also shows the normal command for each answer, so a user can type it the next time, with `uv run` in front.
+
 ```mermaid
 flowchart TD
-    A["1. Get the project onto your computer"] --> B["2. scan: build the map"]
+    A["1. Give a folder or a GitHub link"] --> B["2. scan: build the map"]
     B --> C["3. show: see the system today"]
     C --> D{"What do you want to know?"}
     D -->|"Where could AI help?"| E["4a. suggest"]
@@ -23,7 +31,7 @@ flowchart TD
 
 | Step | The user does | The user gets | Works today |
 |---|---|---|---|
-| 1. Connect | Has the project in a folder, for example with `git clone` | | Yes, for a folder. No GitHub login or link yet |
+| 1. Connect | Types a folder or a public GitHub link after `start` | The project, downloaded if it was a link | Yes. A private project must be downloaded by hand |
 | 2. Map | `scan path/to/project` | The number of files, functions and links, and how many problems to check | Yes, Python only |
 | 3. Look around | `show path/to/project` | The most used files and the problems. With `--file`: what one file uses, and what uses it | Yes, as text. No picture of the whole system yet |
 | 4a. Ask for ideas | `suggest path/to/project --ai MODEL` | Three AI features, each with evidence, a way without AI, and a design | Yes |
@@ -32,7 +40,7 @@ flowchart TD
 | 5. Decide | Reads the document, and answers its open questions | A design the team agrees on | A person does this |
 | 6. Build | Saves with `--save FILE`, as a new file outside the project, and gives it to a coding agent | | Yes, by hand |
 
-Run each command in the folder of this tool, after `uv run find-gaps-quickly`. For `MODEL`, write the name of a Claude model, such as `opus`. The [README](../README.md) has the full commands and the set-up.
+`start` does steps 1 and 2, and then shows a menu for steps 3 and 4. It can also save the result. To look at one file, use `show --file`. The table shows the command behind each step. Run each command in the folder of this tool, after `uv run find-gaps-quickly`. For `MODEL`, write the name of a Claude model, such as `opus`. The [README](../README.md) has the full commands and the set-up.
 
 ## What a user can ask
 
@@ -68,7 +76,7 @@ flowchart TD
 3. **The AI's part:** the ideas, the summary, which files to change and how, the new files, the risks and the questions.
 4. **Our part:** we look up each file and name, add the line numbers, draw the arrows between existing files, and list the files that import a changed file.
 
-**What leaves your computer:** nothing for `scan`, `show` and `find`. With `--ai`, these go to Anthropic: your question, file names, search results and the code that the AI opens. The tool says so before it starts. You can also connect the map to an AI app (see the README). Then that app sends what it reads to its own provider.
+**What leaves your computer:** nothing for `scan`, `show` and `find`. With a GitHub link, Git asks GitHub for that project, without a login. With `--ai`, these go to Anthropic: your question, file names, search results and the code that the AI opens. The tool says so before it starts. You can also connect the map to an AI app (see the README). Then that app sends what it reads to its own provider.
 
 ## How we reduce made-up claims
 
@@ -91,8 +99,7 @@ This is a proposal. The order is not decided, and feedback should decide it (see
 | Missing | Why it matters |
 |---|---|
 | Proof that the designs help | Nobody who knows the example products has judged them. In a small test, the list of files was about as good as that of Claude Code alone, not better |
-| Connect with a GitHub link | Today the user must get the code and scan it first |
-| One guided command | Today the user must know the order: scan, then ask |
+| Connect a private GitHub project | Today the user must download it. Most companies have private code |
 | A picture of the whole system | `show` is only text |
 | Finding secrets inside Python files | A password written in the code can be sent with `--ai` |
 | An API key instead of Claude Code | Today the AI steps need Claude Code and a login |

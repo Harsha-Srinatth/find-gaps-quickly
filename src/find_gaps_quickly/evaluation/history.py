@@ -1,4 +1,4 @@
-"""Reads old versions of a project from Git. The only file that runs Git."""
+"""Reads old versions of a project from Git. Only for the accuracy test."""
 
 import os
 import shutil
