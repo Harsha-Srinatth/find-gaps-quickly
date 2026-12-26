@@ -53,6 +53,8 @@ find-gaps-quickly/
 │   ├── ai/                    phase 16  the only folder that uses AI
 │   │   ├── base.py                      rules every provider follows
 │   │   ├── claude_code.py               asks Claude with `claude -p`
+│   │   ├── claude_api.py      phase 28  asks Claude with the user's own API key
+│   │   ├── folder_tools.py    phase 28  read-only tools for the API
 │   │   ├── agent.py           phase 17  the agent inside the product
 │   │   └── designer.py        phase 26  designs and suggests features, and checks them
 │   └── evaluation/            phase 9   the accuracy test
@@ -66,7 +68,7 @@ find-gaps-quickly/
 │       └── __main__.py                  the commands
 ├── .claude/agents/            phase 11  agents that help us build
 ├── scripts/check.py           phase 11  runs every check
-├── benchmarks/                phase 9   questions and answers, in two files
+├── benchmarks/                phase 9   questions and answers, two files per project
 └── tests/
     └── sample_repo/           phase 4   tiny fake project
 
@@ -242,7 +244,7 @@ These phases turn a built tool into a proven one.
 | 25 | MCP server | Give Claude Code our map as tools | We know if Claude Code gets better with our map | | Done, it did not in our small test. So we changed direction, see below |
 | 26 | Design a feature | One command that shows a feature before and after, the files to change, what could break and what to decide | Every file and name is checked in the map, and what we cannot confirm is kept apart | | Done |
 | 27 | Where AI fits | Three AI features that suit the project, each with a design | Each suggestion points to real code that shows why it fits | | Done |
-| 28 | API and tool calls | An adapter with the user's own key, and the provider's own tool calls | Same answers in the same shape, and cost is measured | Create an API key | |
+| 28 | API and tool calls | An adapter with the user's own key, and the provider's own tool calls | Same answers in the same shape, and cost is measured | Create an API key | Built, and tested with a pretend API. Not tried with the real one yet, see below |
 | 29 | Safe for others | Find secrets before sending code, set a cost limit, test on a very large project | A security review finds nothing serious | | |
 | 30 | Final test | Score the final questions once, through the API | Results are published, good or bad | Agree on the cost | |
 
@@ -435,12 +437,28 @@ Done on 26 December 2026. `start` closes the biggest gap in the journey of a use
 - **The user chooses the AI model.** We have not decided on a default.
 - **Tried with one real project:** itsdangerous, a small library with 15 Python files, from the link to a saved design. We have not tried a very large project, and no new user has tried it yet.
 
+## API key and tool calls (phase 28)
+
+Built on 26 December 2026, without spending money. `--api` uses the user's own key instead of Claude Code.
+
+- **Only with `--api`.** Many computers already have a key, sometimes from an employer. Finding one is not a yes to spending money.
+- **The official `anthropic` package.** It handles the login, the connection and streaming. It is an optional install, and only loaded for a question, because loading it took 13 seconds on our Windows computer.
+- **The provider's own tool calls.** Claude asks for one of three read-only tools, and our code runs it on the same copy of the code. We wrote the loop ourselves, because the one in the package is still a test version, and we want our own limits: requests and time now, and cost in phase 29.
+- **No second model.** Anthropic can answer with another model if the first one refuses. We leave this off, because then the user would not get the model they chose.
+- **Tested with a pretend API.** It runs on our own computer and answers in the same format. This checks our code, not if the real API accepts our requests.
+- **What the review changed.** The time limit did not hold while Claude was thinking, the package tried again by itself after the time was up, and the cost of earlier steps was forgotten after a problem. All three are fixed, each with its own test.
+
+**Still open, because it costs money:**
+
+1. One real question with `design --api`, to see that the real API accepts our requests.
+2. `agent --api` against `api-tools`, with a few practice questions. We keep the one that scores better for its cost.
+
 ## Which MCP servers and agents we need
 
 - **One MCP server, our own (phase 25).** It has three read-only tools: `search`, `outline` and `connections`. Claude Code can already read files itself. It uses the official `mcp` package, which brings 29 other packages, so it is an optional install.
 - **No MCP servers from others.** The product only needs the code and the map. Each extra server is one more thing that could leak private code.
 - **No new helper agents now.** The five we have cover building, reviewing, speed, accuracy and documents. Phase 29 adds a `security-checker`.
-- **Tool calls by the AI** exist already, in our own loop in `ai/agent.py`. Phase 28 also tries the provider's own tool calls, and keeps the one that scores better for its cost.
+- **Tool calls by the AI** exist already, in our own loop in `ai/agent.py`. Phase 28 added the provider's own tool calls. A paid test must show which one scores better for its cost.
 
 ## Ready for production means
 

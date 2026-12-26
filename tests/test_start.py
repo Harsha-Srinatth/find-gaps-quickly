@@ -253,3 +253,34 @@ def test_the_shown_command_can_be_used_again(repo, talk):
     )  # fmt: skip
 
     assert result.stdout.strip() == str(["find", str(repo), "refund a payment"])
+
+
+def test_with_the_api_the_user_agrees_to_pay(repo, talk, asked, monkeypatch):
+    monkeypatch.setattr(cli, "ClaudeAPI", cli.ClaudeCode)
+    monkeypatch.setattr(start, "check_ready", lambda: None)
+
+    def no_claude_code():
+        raise AssertionError("the API does not need Claude Code")
+
+    monkeypatch.setattr(start, "find_claude", no_claude_code)
+
+    code, text, _ = talk(
+        "2", "Refunds", "claude-x", "", "y", "q", command=[repo, "--api"]
+    )
+
+    assert code == 0
+    assert "For example claude-opus-5-6" in text
+    assert "It costs money on your API account" in text
+    assert "limits of your Claude plan" not in text
+    assert "design --ai=claude-x --api" in text
+    assert asked[0][0] == "claude-x"
+
+
+def test_with_the_api_a_missing_key_is_said_first(repo, talk, asked, monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+
+    code, _, errors = talk("2", "q", command=[repo, "--api"])
+
+    assert code == 0
+    assert "There is no API key" in errors
+    assert asked == []

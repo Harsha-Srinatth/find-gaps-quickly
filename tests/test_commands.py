@@ -277,3 +277,12 @@ def test_find_with_ai_says_that_code_is_sent(repo, run, monkeypatch):
     assert "not in the map: gone.py" in text
     assert "Scanned " in text
     assert "Cost        unknown" in text
+
+
+def test_find_with_the_api_needs_a_model(repo, run):
+    run("scan", repo)
+
+    code, text, warning = run("find", repo, "refund", "--api")
+
+    assert (code, text) == (1, "")
+    assert "--api also needs --ai" in warning

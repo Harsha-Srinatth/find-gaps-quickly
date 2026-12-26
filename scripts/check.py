@@ -12,11 +12,14 @@ ROOT = Path(__file__).parent.parent
 # Starting other programs is slow, so the tests that do it run next to the others.
 GIT_TESTS = ["tests/test_evaluation.py", "tests/test_downloads.py"]
 SERVER_TESTS = "tests/test_mcp_server.py"
+API_TESTS = "tests/test_claude_api.py"  # loading the package is slow
+SLOW_TESTS = [*GIT_TESTS, SERVER_TESTS, API_TESTS]
 
 CHECKS = {
-    "tests": ["pytest", "-q", *(f"--ignore={x}" for x in [*GIT_TESTS, SERVER_TESTS])],
+    "tests": ["pytest", "-q", *(f"--ignore={x}" for x in SLOW_TESTS)],
     "tests with Git": ["pytest", "-q", *GIT_TESTS],
     "tests of the server": ["pytest", "-q", SERVER_TESTS],
+    "tests of the API": ["pytest", "-q", API_TESTS],
     "mistakes": ["ruff", "check", "."],
     "formatting": ["ruff", "format", "--check", "."],
     "exact versions": ["uv", "lock", "--check"],

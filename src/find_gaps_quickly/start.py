@@ -12,6 +12,7 @@ from pathlib import Path
 
 from find_gaps_quickly import engine
 from find_gaps_quickly.ai.base import AIError
+from find_gaps_quickly.ai.claude_api import check_ready
 from find_gaps_quickly.ai.claude_code import find_claude
 from find_gaps_quickly.downloads import DownloadError, download, is_link
 from find_gaps_quickly.scanner import check_folder
@@ -30,10 +31,11 @@ What do you want to know?
 type Run = Callable[[list[str]], None]
 
 
-def start(project: str | None, model: str | None, run: Run) -> None:
+def start(project: str | None, model: str | None, run: Run, api: bool = False) -> None:
     """Ask for a project, map it, and answer questions until the user stops.
 
     `run` runs one normal command, such as ["scan", "--", "shop"].
+    With `api`, questions go through the user's own API key instead of Claude Code.
     """
     try:
         folder = _choose_project(project)
@@ -49,7 +51,7 @@ def start(project: str | None, model: str | None, run: Run) -> None:
                 return
             try:
                 if choice in {"1", "2"}:
-                    model = _ask_ai(choice, folder, model, run)
+                    model = _ask_ai(choice, folder, model, run, api)
                 elif choice == "3":
                     _show_and_run(["find"], [str(folder), _feature()], run)
                 elif choice == "4":
@@ -95,20 +97,31 @@ def _open_project(typed: str) -> Path:
     return found.folder
 
 
-def _ask_ai(choice: str, folder: Path, model: str | None, run: Run) -> str | None:
+def _ask_ai(
+    choice: str, folder: Path, model: str | None, run: Run, api: bool
+) -> str | None:
     """Ask everything first, so nothing is sent by surprise. Returns the model."""
-    find_claude()  # say it now if it is missing, not after all the questions
+    # Say it now if something is missing, not after all the questions.
+    if api:
+        check_ready()
+    else:
+        find_claude()
     feature = [_feature()] if choice == "2" else []
     if not model:
-        model = _ask("Which Claude model? For example opus or sonnet: ")
+        examples = "claude-opus-5-6" if api else "opus or sonnet"
+        model = _ask(f"Which Claude model? For example {examples}: ")
         if not model:
             print("Nothing was sent.")
             return None
     save = _document(folder)
+    price = (
+        "It costs money on your API account"
+        if api
+        else "It counts towards the limits of your Claude plan"
+    )
     print(
         "\nClaude can then read every Python file in the map. What it reads is sent to "
-        "Anthropic.\nIt counts towards the limits of your Claude plan, and can take "
-        "some minutes."
+        f"Anthropic.\n{price}, and can take some minutes."
     )
     if _ask("Send it? (y/n) ").lower() not in {"y", "yes"}:
         print("Nothing was sent.")
@@ -117,7 +130,8 @@ def _ask_ai(choice: str, folder: Path, model: str | None, run: Run) -> str | Non
     with engine.open_map_to_update(folder, engine.default_map_path(folder)) as code_map:
         engine.update_map(folder, code_map)
     command = "suggest" if choice == "1" else "design"
-    _show_and_run([command, f"--ai={model}", *save], [str(folder), *feature], run)
+    options = [command, f"--ai={model}", *(["--api"] if api else []), *save]
+    _show_and_run(options, [str(folder), *feature], run)
     return model
 
 

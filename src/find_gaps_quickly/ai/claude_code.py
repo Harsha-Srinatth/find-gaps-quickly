@@ -1,7 +1,7 @@
 """Asks Claude through the `claude -p` command, using the developer's own plan.
 
-This is for developing this tool only. Before release, each user brings their
-own API key, and that will be another file next to this one.
+This is for developing this tool only. For other people there is claude_api.py,
+where each user brings their own API key.
 """
 
 import json
@@ -225,7 +225,10 @@ def find_claude() -> str:
             f"{unsafe} cannot be used safely. Install the version of Claude Code "
             "that has claude.exe"
         )
-    raise AIError("Claude Code is not installed, so `claude` was not found")
+    raise AIError(
+        "Claude Code is not installed, so `claude` was not found. Install it, or add "
+        "--api to use your own API key, which costs money"
+    )
 
 
 def _read_reply(output: str, errors: str, seconds: float) -> Reply:

@@ -14,6 +14,9 @@ dependencies = [
 find-gaps-quickly = "find_gaps_quickly.cli:main"
 
 [project.optional-dependencies]
+api = [
+    "anthropic>=2.25.0",
+]
 mcp = [
     "mcp>=2.4.1",
 ]
@@ -29,6 +32,7 @@ link-mode = "copy"
 
 [dependency-groups]
 dev = [
+    "anthropic>=2.25.0",
     "mcp>=2.4.1",
     "pytest>=9.2.0",
     "ruff>=0.17.8",

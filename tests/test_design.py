@@ -1005,3 +1005,61 @@ def test_the_suggest_command(command, repo, tmp_path, monkeypatch):
     assert "can now read every Python file" in warning
     assert file.read_text(encoding="utf-8") == text
     assert command("--save", file, command=("suggest", repo))[0] == 1
+
+
+def test_the_api_is_only_used_when_asked_for(command, monkeypatch):
+    """A key on the computer is not a yes to spending money."""
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+    paid = []
+
+    class PretendAPI(PretendClaude):
+        provider = "pretend API"
+
+        def __init__(self, name):
+            super().__init__()
+            self.name = name
+            paid.append(name)
+
+    monkeypatch.setattr(cli, "ClaudeAPI", PretendAPI)
+
+    code, _, warning, asked = command()
+    assert (code, paid, len(asked)) == (0, [], 1)
+    assert "money" not in warning
+
+    code, text, warning, asked = command("--api")
+    assert (code, paid, len(asked)) == (0, ["m"], 1)
+    assert "pretend API (m) can now read" in warning
+    assert "This costs money, which you pay to Anthropic." in warning
+    assert text.startswith("# Design of a new feature")
+
+
+@pytest.mark.parametrize("problem", [AIError("too busy"), KeyboardInterrupt()])
+def test_a_problem_with_the_api_says_what_it_cost(command, monkeypatch, problem):
+    class PretendAPI:
+        provider = "pretend API"
+
+        def __init__(self, name):
+            self.name = name
+
+        def ask_about_folder(self, *_):
+            raise problem
+
+        def spent(self):
+            return "This cost about $3.00."
+
+    monkeypatch.setattr(cli, "ClaudeAPI", PretendAPI)
+
+    code, _, warning, _ = command("--api")
+
+    assert code != 0
+    assert "This cost about $3.00." in warning
+
+
+def test_a_missing_key_is_said_before_anything_is_read(command, monkeypatch):
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+
+    code, text, warning, asked = command("--api")
+
+    assert (code, text, asked) == (1, "", [])
+    assert "There is no API key" in warning
+    assert "can now read" not in warning

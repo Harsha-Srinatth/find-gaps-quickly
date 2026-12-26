@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from find_gaps_quickly.ai.base import AIError, Model, Reply, UnfinishedError
+from find_gaps_quickly.ai.folder_tools import same_style, split_lines
 from find_gaps_quickly.search.keywords import Match, rank_files
 from find_gaps_quickly.search.outline import outline, pack
 from find_gaps_quickly.storage import CodeMap
@@ -185,7 +186,7 @@ class _Tools:
             return "\n".join(
                 f"{match.path}  ({', '.join(match.words)})" for match in matches
             ) or "nothing"  # fmt: skip
-        path = _same_style(argument)
+        path = same_style(argument)
         if path not in self._paths:
             return "There is no such file in the map."
         if tool == "outline":
@@ -200,13 +201,9 @@ class _Tools:
         if not full.is_relative_to(self._root):
             return "This file is outside the project."
         try:
-            text = full.read_bytes().decode(errors="replace")
+            lines = split_lines(full.read_bytes())
         except OSError as error:
             return f"This file cannot be opened: {error.strerror}"
-        # Count lines like the language reader does, so the numbers are the same.
-        # splitlines() would also split at rare signs, such as a form feed.
-        text = text.replace("\r\n", "\n").replace("\r", "\n")
-        lines = text.removesuffix("\n").split("\n")
         start = max(first_line, 1)
         numbered = [
             f"{number}: {line}"
@@ -250,7 +247,7 @@ def _check_shape(data: dict[str, Any]) -> tuple[list[dict], list[dict]]:
 
 def _findings(files: list[dict], code_map: CodeMap, replies: list[Reply]) -> Findings:
     real = {file.path for file in code_map.files()}
-    named = {_same_style(item["path"]): item for item in files}
+    named = {same_style(item["path"]): item for item in files}
     return Findings(
         files=tuple(
             AffectedFile(path=path, reason=item["reason"], likely=item["likely"])
@@ -270,7 +267,3 @@ def _total[Number: (int, float)](amounts: list[Number | None]) -> Number | None:
     """Add up amounts. If one is unknown, the total is unknown too."""
     known = [amount for amount in amounts if amount is not None]
     return sum(known) if len(known) == len(amounts) else None
-
-
-def _same_style(path: str) -> str:
-    return path.replace("\\", "/").removeprefix("./")

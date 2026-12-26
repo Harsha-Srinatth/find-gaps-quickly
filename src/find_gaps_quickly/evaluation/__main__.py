@@ -16,8 +16,10 @@ import argparse
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from find_gaps_quickly.ai.base import AIError
+from find_gaps_quickly.ai.claude_api import ClaudeAPI
 from find_gaps_quickly.ai.claude_code import ClaudeCode
 from find_gaps_quickly.evaluation.comparison import comparison_report
 from find_gaps_quickly.evaluation.features import (
@@ -32,8 +34,9 @@ from find_gaps_quickly.evaluation.history import History
 from find_gaps_quickly.evaluation.predict import (
     Tool,
     agent_tool,
-    claude_code_tool,
+    claude_code_map_tool,
     design_tool,
+    explorer_tool,
     keyword_tool,
     predict,
 )
@@ -42,7 +45,8 @@ from find_gaps_quickly.evaluation.scoring import load_predictions
 from find_gaps_quickly.evaluation.speed import measure_scan
 from find_gaps_quickly.storage import MapError
 
-AI_TOOLS = ("agent", "claude-code", "claude-code-map", "design")
+AI_TOOLS = ("agent", "api-tools", "claude-code", "claude-code-map", "design")
+API_TOOLS = ("agent", "api-tools", "design")  # these can use an API key
 
 
 def prepare(questions_path: Path, folder: Path, address: str | None = None) -> str:
@@ -111,7 +115,11 @@ def compare_files(
 def _predict(options: argparse.Namespace) -> str:
     if options.limit < 1:
         raise BenchmarkError("--limit must be 1 or more")
-    name, tool = _choose_tool(options)
+    _check_tool(options)
+    model = None
+    if options.tool in AI_TOOLS:
+        model = (ClaudeAPI if options.api else ClaudeCode)(options.model)
+    name, tool = _choose_tool(options, model)
     if options.output.exists() and not options.resume:
         # Only free answers of this same tool may be replaced.
         saved_name, _ = load_predictions(options.output)
@@ -120,18 +128,22 @@ def _predict(options: argparse.Namespace) -> str:
                 f"{options.output} already has predictions of {saved_name}. "
                 "Continue the same tool with --resume, or choose another name."
             )
-    if options.tool in AI_TOOLS:
-        print(f"Sending the old code to {ClaudeCode.provider} ...", file=sys.stderr)
-    return predict(
-        options.questions,
-        options.folder,
-        options.group,
-        name,
-        tool,
-        options.output,
-        options.resume,
-        options.first,
-    )
+    if model:
+        print(f"Sending the old code to {model.provider} ...", file=sys.stderr)
+    try:
+        return predict(
+            options.questions,
+            options.folder,
+            options.group,
+            name,
+            tool,
+            options.output,
+            options.resume,
+            options.first,
+        )
+    finally:
+        if options.api:  # also the questions without an answer cost money
+            print(model.spent(), file=sys.stderr)
 
 
 def _check_first(options: argparse.Namespace) -> None:
@@ -145,21 +157,31 @@ def _check_first(options: argparse.Namespace) -> None:
         raise BenchmarkError("--first cannot be used with --final")
 
 
-def _choose_tool(options: argparse.Namespace) -> tuple[str, Tool]:
-    """The name says which settings were used, so results are never mixed up."""
-    if options.tool == "keywords":
-        return f"keywords, {options.limit} files", keyword_tool(options.limit)
-    if not options.model:
+def _check_tool(options: argparse.Namespace) -> None:
+    if options.api and options.tool not in API_TOOLS:
+        raise BenchmarkError(f"--tool {options.tool} cannot be used with --api")
+    if options.tool == "api-tools" and not options.api:
+        raise BenchmarkError("--tool api-tools needs --api, and costs money")
+    if options.tool in AI_TOOLS and not options.model:
         raise BenchmarkError(f"--tool {options.tool} needs --model")
-    model = ClaudeCode(options.model)
-    if options.tool == "agent":
-        return f"our agent, {options.model}", agent_tool(model)
-    if options.tool == "design":
-        return f"our design command, {options.model}", design_tool(model)
-    if options.tool == "claude-code-map":
-        name = f"Claude Code with our map, {options.model}"
-        return name, claude_code_tool(model, with_map=True)
-    return f"Claude Code alone, {options.model}", claude_code_tool(model)
+
+
+def _choose_tool(options: argparse.Namespace, model: Any) -> tuple[str, Tool]:
+    """The name says which settings were used, so results are never mixed up."""
+    model_name = f"{options.model}, API" if options.api else options.model
+    match options.tool:
+        case "keywords":
+            return f"keywords, {options.limit} files", keyword_tool(options.limit)
+        case "agent":
+            return f"our agent, {model_name}", agent_tool(model)
+        case "design":
+            return f"our design command, {model_name}", design_tool(model)
+        case "api-tools":
+            return f"Claude with tool calls, {model_name}", explorer_tool(model)
+        case "claude-code-map":
+            name = f"Claude Code with our map, {model_name}"
+            return name, claude_code_map_tool(model)
+    return f"Claude Code alone, {model_name}", explorer_tool(model)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -183,6 +205,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="which tool answers. All except the first use AI",
     )
     ask.add_argument("--model", help="the AI model, for the tools that use AI")
+    ask.add_argument(
+        "--api",
+        action="store_true",
+        help="use your own API key, which costs money for every question",
+    )
     ask.add_argument(
         "--limit", type=int, default=10, help="files per question, without AI"
     )

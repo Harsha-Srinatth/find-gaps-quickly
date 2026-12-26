@@ -13,6 +13,7 @@ Read this to understand the whole project. It explains each part, why it is buil
 | Claude Code baseline | Works with a real AI, and cannot read outside its folder |
 | `design` | Works with a real AI. In a small test, its list of files was about as good as that of Claude Code alone. Nobody has judged the quality of the designs yet |
 | `suggest` | Works with a real AI, tried twice on each project. In the first documents, all named places were right. In the last two, all 23 quoted lines were found. Nobody has judged the ideas yet |
+| Your own API key (`--api`) | Tested with a pretend API on our computer. **Not** tried with the real one yet, because that costs money |
 | Made-up claims | Files, names and quotes are checked. A false sentence about a real line is **not** detected |
 | MCP server | Works with Claude Code. In a small test, Claude Code did **not** find more files with our map than without it |
 
@@ -128,7 +129,19 @@ An agent is an AI in a loop: it asks for something, our code does it, and the AI
 
 **Mermaid.** A small text language for diagrams. GitHub and many editors show it as a picture, and it is still readable as text.
 
-**Adapter.** One small file that hides which AI is used. To add an API key later, add a file next to `ai/claude_code.py` with the same `ask` function, and choose it in `cli.py`. `design` and `suggest` also need `ask_about_folder`, which lets the AI read a folder by itself.
+**Adapter.** One small file that hides which AI is used. There are two: `ai/claude_code.py` and `ai/claude_api.py`. Both have the same functions, so the rest of the code does not know the difference. `ask` sends one question. `ask_about_folder` lets the AI look around in a folder by itself, which `design` and `suggest` need. To add another provider, add a file with these two functions, a `name` and a `provider`. Then choose it in `cli.py`, `start.py` and `evaluation/__main__.py`.
+
+**API and API key.** An API lets one program use another over the internet. The key says who pays, so treat it like a password. We only read it from the environment variable `ANTHROPIC_API_KEY`, never show it, and only use it with `--api`. The settings of your computer can also name another address or another login. We ignore those, because they could send your code to the wrong place, or use a work account.
+
+**Tool calls.** With Claude Code, Claude brings its own tools to read files. The API has no such tools for your files. So `ai/folder_tools.py` offers three: `find_files`, `search` and `read_file`. Claude answers "please run `search` with these words", our code runs it, and sends back the result. This repeats until Claude gives its answer. Claude can only name files from a list that we made before, so it cannot reach another folder.
+
+**Prompt caching.** Each request repeats the whole conversation. Anthropic can keep the part that it saw before for a few minutes, and then that part costs much less. This only works if the earlier part never changes, so `ai/claude_api.py` only adds to the conversation.
+
+An example with Claude Opus 5.6, for a million tokens (a token is a small piece of a word): new text costs $4, saving it costs $5, and using it again costs $0.20. Only `design`, `suggest` and `api-tools` do this. `find --ai --api` does not, so it pays the full price for text that it repeats.
+
+**Streaming.** The answer arrives in small pieces, so a long answer does not look like a broken connection. While Claude is thinking, the package tells us nothing. So it runs in a second thread, and the first thread watches the clock and hangs up when the time is over.
+
+**Trying again.** If the API says that it is busy, or cannot be reached, we wait and ask again. We do this at most two times, and only inside the time limit. If a request was sent and we do not know what happened to it, we never send it again, because that could cost twice.
 
 **Recall and precision.** Recall is how many of the right files were found. Precision is how many of the listed files were right. A tool that lists everything has perfect recall and terrible precision, so always look at both.
 
@@ -169,6 +182,7 @@ uv run find-gaps-quickly find path/to/project "Let users refund a payment"
 uv run find-gaps-quickly find path/to/project "Let users refund a payment" --ai MODEL
 uv run find-gaps-quickly design path/to/project "Let users refund a payment" --ai MODEL --save refunds.md
 uv run find-gaps-quickly suggest path/to/project --ai MODEL --save ideas.md
+uv run find-gaps-quickly design path/to/project "Let users refund a payment" --ai claude-opus-5-6 --api
 uv run --extra mcp find-gaps-quickly mcp path/to/project
 ```
 
@@ -213,11 +227,18 @@ uv run python -m find_gaps_quickly.evaluation compare benchmarks/inventree.json 
 
 `claude-code` is Claude Code alone. `design` scores the files to change of our `design` command. `claude-code-map` is Claude Code plus our MCP server. If the server does not work, the test stops with an error, because the answer would come from Claude Code alone. The score also shows in how many answers the map was used.
 
+`agent` and `design` can also use your own API key. Then add `--api`, which costs money. `api-tools` is the tool calls of the API, without our own agent and without our map. It always needs `--api`. With `--api`, `MODEL` must be the full name. Compare these two to see which way is better for its cost:
+
+```
+uv run python -m find_gaps_quickly.evaluation predict benchmarks/inventree.json predictions/agent-api.json --tool agent --api --model claude-opus-5-6 --first 5
+uv run python -m find_gaps_quickly.evaluation predict benchmarks/inventree.json predictions/api-tools.json --tool api-tools --api --model claude-opus-5-6 --first 5
+```
+
 `--first 5` uses only the first 5 practice questions, to save your limits. Leave it out and add `--resume` to ask the rest later. It cannot be used with `--final`.
 
 We start `claude` without API keys and other Claude settings from outside. So it always uses your plan, and gives the same kind of answer from every terminal.
 
-If you reach a limit, run the same `predict` command again with `--resume`. Finished answers are kept. Without `--resume`, a file with AI answers is never overwritten. A question that runs out of time, or out of turns for our agent, counts as finding no files. Put the baseline last in `compare`, because the others are compared with it.
+If you reach a limit, run the same `predict` command again with `--resume`. Finished answers are kept. Without `--resume`, a file with AI answers is never overwritten. A question that runs out of time, turns or requests counts as finding no files. Its cost is then missing from the score, but with `--api` you see the whole cost at the end of `predict`. Put the baseline last in `compare`, because the others are compared with it.
 
 ## Check it yourself
 
@@ -229,6 +250,7 @@ Change one thing, run the test, see it fail, then undo it.
 | `if path in real` to `if True` | `ai/agent.py` | `uv run pytest tests/test_agent.py` | A file that is not in the map gets through, so a test fails |
 | `FOLDER_SHARE = 0.5` to `0` | `search/keywords.py` | `uv run pytest tests/test_search.py` | A file no longer gains from its folder, so one test fails |
 | `"HOME": empty` to `"HOME2": empty` | `downloads.py` | `uv run pytest tests/test_downloads.py` | A saved login is sent to a pretend GitHub, so a test fails |
+| `if not options.api:` to `if False:`, in `_model` | `cli.py` | `uv run pytest tests/test_design.py` | The paid API is used without asking for it, so tests fail |
 | The first `if line:` to `if True:` | `ai/designer.py` | `uv run pytest tests/test_design.py` | Evidence with an invented quote gets through, so tests fail |
 | `size + needed > max_letters` to `size > max_letters` | `search/outline.py` | `uv run pytest tests/test_search.py` | The outline goes over its limit, so tests fail |
 
@@ -244,6 +266,8 @@ These are sensible starting points, not measured results. Change one at a time a
 | First look for the agent | 16,000 letters | `ai/agent.py` |
 | Longest answer of one tool | 12,000 letters | `ai/agent.py` |
 | Search results, and requests per turn | 15 and 6 | `ai/agent.py` |
+| Most requests for one question with `--api` | 40 | `ai/claude_api.py` |
+| Longest result of one tool with `--api` | 30,000 letters | `ai/folder_tools.py` |
 | Names and links in a short outline | 12 and 6 | `search/outline.py` |
 
 ## Known weak points
@@ -257,7 +281,9 @@ These are sensible starting points, not measured results. Change one at a time a
 - The word index made the map about three times bigger, and a first scan about 0.7 s slower on InvenTree.
 - Our agent is expensive, because it sends everything again on every turn.
 - Names such as OAuth or GitHub are split into two words, so `oauth` does not find `OAuth`.
-- `claude -p` reports an estimated cost, not your real bill.
+- `claude -p` reports an estimated cost, not your real bill. With `--api`, we calculate it from a price list in `ai/claude_api.py`. For a model that is not in the list, the cost is "unknown". If a request is stopped halfway, we only know a part of its cost, and say so.
+- With `--api`, a question has no limit in dollars yet. That is phase 29.
+- With `--api`, the first search reads every file. On a large project this took almost a minute on our Windows computer, and it counts towards the 10 minutes.
 - With `--ai`, parts of your code are sent to Anthropic. The tool says so every time, but it does not look for passwords inside the code first.
 - A name in a sentence is only checked if it looks like code. Plain words such as `refund` are not, and neither is the short description of the product. A few known names, such as GitHub, are skipped.
 - "What could break" only knows imports. It does not see links through settings, templates, web requests or other languages.

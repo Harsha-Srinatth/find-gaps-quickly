@@ -9,6 +9,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from time import perf_counter
+from typing import Any
 
 from find_gaps_quickly import engine
 from find_gaps_quickly.ai.agent import (
@@ -85,29 +86,42 @@ def agent_tool(model: Model) -> Tool:
     return find
 
 
-def claude_code_tool(model: ClaudeCode, with_map: bool = False) -> Tool:
-    """Claude Code alone, without our map. This is the baseline to beat.
+def explorer_tool(model: Explorer) -> Tool:
+    """An AI that looks around by itself, without our map.
 
-    It gets the same task, question, model and time as our agent. `with_map` adds
-    our MCP server and one sentence about it. Nothing else is different.
+    With Claude Code, this is the baseline to beat. It gets the same task, question,
+    model and time as our agent.
     """
+    return _explorer(model, _BASELINE_INSTRUCTIONS, lambda *_: {})
 
+
+def claude_code_map_tool(model: ClaudeCode) -> Tool:
+    """Claude Code with our MCP server and one sentence about it. Nothing else is
+    different from the baseline."""
+    return _explorer(
+        model,
+        _BASELINE_INSTRUCTIONS + _MAP_HINT,
+        lambda code_map, folder: {"server": server_command(folder, code_map.path)},
+    )
+
+
+def _explorer(
+    model: Explorer,
+    instructions: str,
+    more: Callable[[CodeMap, Path], dict[str, Any]],
+) -> Tool:
     def find(code_map: CodeMap, folder: Path, feature: str) -> Found:
-        instructions, server = _BASELINE_INSTRUCTIONS, ()
-        if with_map:
-            instructions += _MAP_HINT
-            server = server_command(folder, code_map.path)
         reply = model.ask_about_folder(
             instructions,
             f"Feature:\n{feature}",
             _ONLY_PATHS,
             TIME_LIMIT_SECONDS,
             folder,
-            server,
+            **more(code_map, folder),
         )
         files = reply.data.get("files")
         if not isinstance(files, list) or not all(isinstance(f, str) for f in files):
-            raise AIError("Claude Code answered in a shape we cannot use")
+            raise AIError("The AI answered in a shape we cannot use")
         return Found(
             files=tuple(_from_folder(file, folder) for file in files),
             cost_usd=reply.cost_usd,

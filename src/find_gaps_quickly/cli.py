@@ -7,12 +7,15 @@ The real work belongs in other files, so a website or MCP server can reuse it.
 import argparse
 import os
 import sys
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from importlib.metadata import version
 from pathlib import Path, PurePath
 
 from find_gaps_quickly import engine, report
 from find_gaps_quickly.ai.agent import find_affected_files
+from find_gaps_quickly.ai.base import AIError, Explorer
+from find_gaps_quickly.ai.claude_api import KEY_NAME, ClaudeAPI
 from find_gaps_quickly.ai.claude_code import ClaudeCode
 from find_gaps_quickly.ai.designer import design_feature, suggest_features
 from find_gaps_quickly.design_report import design_report, suggestions_report
@@ -120,21 +123,27 @@ def build_parser() -> argparse.ArgumentParser:
         "--ai",
         metavar="MODEL",
         help="let this Claude model look for the files. Sends parts of your code "
-        "to Anthropic, through Claude Code",
+        "to Anthropic",
     )
     for command in (design, suggest):
         command.add_argument(
             "--ai",
             metavar="MODEL",
             required=True,
-            help="the Claude model to use. Sends parts of your code to "
-            "Anthropic, through Claude Code",
+            help="the Claude model to use. Sends parts of your code to Anthropic",
         )
         command.add_argument(
             "--save",
             type=Path,
             metavar="FILE",
             help="also save the result as a new Markdown file, outside the project",
+        )
+    for command in (start, find, design, suggest):
+        command.add_argument(
+            "--api",
+            action="store_true",
+            help="use your own API key instead of Claude Code. Every question then "
+            f"costs money. The key must be in {KEY_NAME}",
         )
     return parser
 
@@ -181,7 +190,7 @@ def _start(options: argparse.Namespace) -> str:
         chosen = parser.parse_args(command)
         print(chosen.run(chosen), flush=True)
 
-    start(options.project, options.ai, run)
+    start(options.project, options.ai, run, options.api)
     return ""
 
 
@@ -217,16 +226,20 @@ def _find(options: argparse.Namespace) -> str:
     map_path = options.map or engine.default_map_path(options.folder)
     with engine.open_map_to_read(options.folder, map_path) as code_map:
         if not options.ai:
+            if options.api:
+                raise AIError("--api also needs --ai with the name of a model")
             matches = rank_files(code_map, options.feature)
             return report.matches(code_map, matches, options.limit)
-        model = ClaudeCode(options.ai)
-        print(
-            f"Sending your question and parts of the code to {model.provider} "
-            f"({model.name}) ...",
-            file=sys.stderr,
-        )
-        findings = find_affected_files(model, code_map, options.folder, options.feature)
-        return report.ai_findings(code_map, findings)
+        with _model(options) as model:
+            print(
+                f"Sending your question and parts of the code to {model.provider} "
+                f"({model.name}) ...{_price(options)}",
+                file=sys.stderr,
+            )
+            found = find_affected_files(
+                model, code_map, options.folder, options.feature
+            )
+            return report.ai_findings(code_map, found)
 
 
 def _design(options: argparse.Namespace) -> str:
@@ -237,9 +250,11 @@ def _design(options: argparse.Namespace) -> str:
         engine.check_new_document(options.folder, options.save)
     map_path = options.map or engine.default_map_path(options.folder)
     with engine.open_map_to_read(options.folder, map_path) as code_map:
-        model = ClaudeCode(options.ai)
-        _warn_about_sending(model)
-        design, reply = design_feature(model, code_map, options.folder, options.feature)
+        with _model(options) as model:
+            _warn_about_sending(model, options)
+            design, reply = design_feature(
+                model, code_map, options.folder, options.feature
+            )
         return _saved(design_report(code_map, options.feature, design, reply), options)
 
 
@@ -251,18 +266,39 @@ def _suggest(options: argparse.Namespace) -> str:
         engine.check_new_document(options.folder, options.save)
     map_path = options.map or engine.default_map_path(options.folder)
     with engine.open_map_to_read(options.folder, map_path) as code_map:
-        model = ClaudeCode(options.ai)
-        _warn_about_sending(model)
-        found, reply = suggest_features(model, code_map, options.folder)
+        with _model(options) as model:
+            _warn_about_sending(model, options)
+            found, reply = suggest_features(model, code_map, options.folder)
         return _saved(suggestions_report(code_map, found, reply), options)
 
 
-def _warn_about_sending(model: ClaudeCode) -> None:
+@contextmanager
+def _model(options: argparse.Namespace) -> Iterator[ClaudeAPI | ClaudeCode]:
+    """Only use the API if the user asks for it. A key on the computer is not a yes.
+
+    After any problem, and after Ctrl+C, say what the API cost. No answer is not free.
+    """
+    if not options.api:
+        yield ClaudeCode(options.ai)
+        return
+    model = ClaudeAPI(options.ai)
+    try:
+        yield model
+    except BaseException:
+        print(model.spent(), file=sys.stderr)
+        raise
+
+
+def _warn_about_sending(model: Explorer, options: argparse.Namespace) -> None:
     print(
         f"{model.provider} ({model.name}) can now read every Python file in the map. "
-        "This can take some minutes ...",
+        f"This can take some minutes ...{_price(options)}",
         file=sys.stderr,
     )
+
+
+def _price(options: argparse.Namespace) -> str:
+    return "\nThis costs money, which you pay to Anthropic." if options.api else ""
 
 
 def _saved(text: str, options: argparse.Namespace) -> str:

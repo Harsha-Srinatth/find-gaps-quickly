@@ -3,6 +3,7 @@
 import json
 import shutil
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -13,7 +14,8 @@ from find_gaps_quickly.evaluation.__main__ import main
 from find_gaps_quickly.evaluation.features import Group
 from find_gaps_quickly.evaluation.predict import (
     Found,
-    claude_code_tool,
+    claude_code_map_tool,
+    explorer_tool,
     keyword_tool,
     predict,
 )
@@ -171,7 +173,7 @@ def test_missing_old_code_is_explained(run, tmp_path):
 
 def test_the_baseline_gets_the_folder_and_the_same_question(tmp_path):
     class PretendClaude:
-        def ask_about_folder(self, instructions, question, _, limit, folder, server):
+        def ask_about_folder(self, instructions, question, _, limit, folder, server=()):
             self.got = (question, limit, folder)
             self.extra = (instructions, server)
             return Reply(
@@ -184,7 +186,7 @@ def test_the_baseline_gets_the_folder_and_the_same_question(tmp_path):
 
     claude = PretendClaude()
 
-    found = claude_code_tool(claude)(None, tmp_path, "Refund\npay total")
+    found = explorer_tool(claude)(None, tmp_path, "Refund\npay total")
 
     assert found == Found(files=("app.py",), cost_usd=0.2)
     # Our agent has the same time for all of its turns together.
@@ -197,7 +199,7 @@ def test_the_baseline_gets_the_folder_and_the_same_question(tmp_path):
     assert no_server == ()
 
     with CodeMap(tmp_path / "map.db") as code_map:
-        claude_code_tool(claude, with_map=True)(code_map, tmp_path, "Refund")
+        claude_code_map_tool(claude)(code_map, tmp_path, "Refund")
 
     # The map is the only difference, or we would measure something else too.
     instructions, server = claude.extra
@@ -220,7 +222,7 @@ def test_full_paths_from_the_baseline_are_not_counted_as_wrong(tmp_path):
                 output_tokens=1,
             )
 
-    found = claude_code_tool(PretendClaude())(None, tmp_path, "Refund")
+    found = explorer_tool(PretendClaude())(None, tmp_path, "Refund")
 
     assert found.files == ("shop/cart.py", "./app.py", outside)
 
@@ -499,3 +501,64 @@ def test_final_answers_stay_hidden_in_a_comparison(run, save, tmp_path):
     assert code == 0
     assert "1 final" in text
     assert "d.py" not in text
+
+
+@pytest.mark.parametrize(
+    ("tool", "extra", "reason"),
+    [
+        ("claude-code", ["--api"], "cannot be used with --api"),
+        ("keywords", ["--api"], "cannot be used with --api"),
+        ("api-tools", [], "needs --api, and costs money"),
+    ],
+)
+def test_the_api_is_only_for_some_tools(run, tmp_path, tool, extra, reason):
+    code, text = run(
+        "predict", tmp_path / "p.json", "--tool", tool, "--model", "m", *extra
+    )
+
+    assert code == 1
+    assert reason in text
+
+
+@pytest.mark.parametrize(
+    ("tool", "name"),
+    [
+        ("agent", "our agent, m, API"),
+        ("design", "our design command, m, API"),
+        ("api-tools", "Claude with tool calls, m, API"),
+    ],
+)
+def test_the_name_says_that_the_api_was_used(tool, name):
+    """So the scores of both ways are never mixed up."""
+    options = SimpleNamespace(tool=tool, model="m", api=True)
+
+    assert commands._choose_tool(options, None)[0] == name
+
+
+def test_the_cost_of_a_paid_test_is_always_said(questions, tmp_path, run, monkeypatch):
+    """Also for questions without an answer, because they cost money too."""
+
+    class PretendAPI:
+        provider = "pretend API"
+
+        def __init__(self, _):
+            pass
+
+        def ask_about_folder(self, *_):
+            raise UnfinishedError("no time left")
+
+        def spent(self):
+            return "This cost about $3.00."
+
+    monkeypatch.setattr(commands, "ClaudeAPI", PretendAPI)
+
+    code, text = run(
+        "predict",
+        tmp_path / "p.json",
+        *("--folder", tmp_path / "old", "--tool", "api-tools"),
+        *("--model", "m", "--api"),
+    )
+
+    assert code == 0
+    assert "Did not finish" in text
+    assert "This cost about $3.00." in text

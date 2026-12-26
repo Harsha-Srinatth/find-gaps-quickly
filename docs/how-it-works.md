@@ -4,7 +4,7 @@ This page follows one user from the first step to the result. It shows what they
 
 **In one sentence:** you give the tool a Python project, as a folder or a public GitHub link. It saves a map of the code (its files, functions, and which file uses which), and you get a design that points to real places in your code before anyone writes anything.
 
-**The tool is free.** It has no price and no account of its own. `scan`, `show` and `find` need nothing else. A GitHub link needs Git. The commands with `--ai` need Claude Code and your own Claude login. They count towards the limits of your plan, and you pay for that plan yourself.
+**The tool is free.** It has no price and no account of its own. `scan`, `show` and `find` need nothing else. A GitHub link needs Git. The commands with `--ai` need Claude Code and your own Claude login. They count towards the limits of your plan, and you pay for that plan yourself. With `--api`, they use your own API key instead, and you pay for every question.
 
 ## The journey
 
@@ -40,7 +40,7 @@ flowchart TD
 | 5. Decide | Reads the document, and answers its open questions | A design the team agrees on | A person does this |
 | 6. Build | Saves with `--save FILE`, as a new file outside the project, and gives it to a coding agent | | Yes, by hand |
 
-`start` does steps 1 and 2, and then shows a menu for steps 3 and 4. It can also save the result. To look at one file, use `show --file`. The table shows the command behind each step. Run each command in the folder of this tool, after `uv run find-gaps-quickly`. For `MODEL`, write the name of a Claude model, such as `opus`. The [README](../README.md) has the full commands and the set-up.
+`start` does steps 1 and 2, and then shows a menu for steps 3 and 4. It can also save the result. To look at one file, use `show --file`. The table shows the command behind each step. Run each command in the folder of this tool, after `uv run find-gaps-quickly`. For `MODEL`, write the name of a Claude model, such as `opus`. With `--api`, write the full name, such as `claude-opus-5-6`. The [README](../README.md) has the full commands and the set-up.
 
 ## What a user can ask
 
@@ -102,6 +102,7 @@ This is a proposal. The order is not decided, and feedback should decide it (see
 | Connect a private GitHub project | Today the user must download it. Most companies have private code |
 | A picture of the whole system | `show` is only text |
 | Finding secrets inside Python files | A password written in the code can be sent with `--ai` |
-| An API key instead of Claude Code | Today the AI steps need Claude Code and a login |
+| A try with a real API key | `--api` uses your own key instead of Claude Code. We only tested it with a pretend API |
+| A limit in dollars | With `--api`, a question stops after 40 requests or 10 minutes, but not at an amount of money |
 | Other languages, such as JavaScript | Many products have a website that we cannot see |
 | A web page | Product managers will not use a terminal |
