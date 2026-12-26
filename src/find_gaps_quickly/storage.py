@@ -131,6 +131,17 @@ class CodeMap:
     def close(self) -> None:
         self._db.close()
 
+    def freeze(self) -> None:
+        """Keep the facts as they are now, even if another scan changes the file."""
+        memory = sqlite3.connect(":memory:", isolation_level=None)
+        try:
+            self._db.backup(memory)
+        except BaseException:
+            memory.close()
+            raise
+        self._db.close()
+        self._db = memory
+
     def _problem(self, what: str, error: sqlite3.Error) -> MapError:
         if getattr(error, "sqlite_errorcode", None) == sqlite3.SQLITE_BUSY:
             return MapError(

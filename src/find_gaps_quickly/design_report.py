@@ -69,15 +69,22 @@ def _idea_sections(code_map: CodeMap, idea: Idea, number: int) -> list[str]:
         "",
         "**What shows this in the code:**",
         "",
-        *(
-            [f"- {_place(item.place)}: {_plain(item.shows)}" for item in idea.evidence]
-            or ["- Nothing that we could confirm. Be careful with this idea."]
-        ),
+        *_evidence(idea),
         "",
         f"**Without AI:** {_plain(idea.without_ai)}",
         "",
         *design_sections(code_map, idea.design, level=3),
     ]
+
+
+def _evidence(idea: Idea) -> list[str]:
+    lines = []
+    for item in idea.evidence:
+        lines += [
+            f"- {_place(item.place)}: {_plain(item.shows)}",
+            f"  - Line {item.line}: {_code(item.quote)}",
+        ]
+    return lines or ["- Nothing that we could confirm. Be careful with this idea."]
 
 
 def design_sections(code_map: CodeMap, design: Design, level: int) -> list[str]:

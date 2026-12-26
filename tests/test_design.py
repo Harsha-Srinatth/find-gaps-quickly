@@ -60,6 +60,23 @@ class PretendClaude:
         )
 
 
+def link_folder(link, target):
+    if sys.platform == "win32":
+        import _winapi
+
+        _winapi.CreateJunction(str(target), str(link))
+    else:
+        link.symlink_to(target)
+
+
+@pytest.fixture(autouse=True)
+def home(tmp_path, monkeypatch):
+    """Keep test copies out of the real home folder."""
+    folder = tmp_path / "home"
+    monkeypatch.setattr(Path, "home", lambda: folder)
+    return folder
+
+
 @pytest.fixture
 def scan(repo, tmp_path):
     def run_scan():
@@ -103,7 +120,6 @@ def test_the_ai_sees_only_the_mapped_files(repo, scan, write):
         "shop/payments.py",
     ]
     assert model.seen["shop/cart.py"] == (repo / "shop/cart.py").read_bytes()
-    assert not model.folder.exists()  # the copy is deleted afterwards
     assert (model.question, model.shape) == ("Feature:\nRefunds", DESIGN_SHAPE)
 
 
@@ -120,55 +136,182 @@ def test_a_file_that_the_scan_skipped_is_not_new(repo, scan):
     assert "odd.py" not in model.seen
 
 
-def test_the_copy_is_deleted_after_an_error(repo, scan):
-    def fail(folder):
-        raise AIError("No answer")
+def test_the_copy_is_kept_and_follows_the_project(repo, scan, write, home):
+    """A new copy is slow, because Windows checks every new file for viruses."""
 
-    model = PretendClaude(fail)
+    def design_once():
+        with engine.open_map_to_read(repo, scan()) as code_map:
+            design_feature(model, code_map, repo, "Refunds")
+
+    model = PretendClaude()
+    design_once()
+    assert model.folder.is_relative_to(home / ".find-gaps-quickly" / "copies")
+    same = model.folder / "app.py"
+    written = same.stat().st_mtime_ns
+    write(model.folder / "shop/planted.py", "x = 1")
+
+    (repo / "shop/payments.py").rename(repo / "shop/money.py")
+    write(repo / "shop/cart.py", "class Cart:\n    pass\n")
+    design_once()
+
+    assert sorted(model.seen) == [
+        "app.py",
+        "shop/__init__.py",
+        "shop/cart.py",
+        "shop/money.py",
+    ]
+    assert model.seen["shop/cart.py"] == b"class Cart:\n    pass\n"
+    assert same.stat().st_mtime_ns == written
+
+
+@pytest.fixture
+def ask(repo, scan):
+    """Design a feature with this pretend AI, and return it."""
+
+    def run(model=None):
+        model = model or PretendClaude()
+        with engine.open_map_to_read(repo, scan()) as code_map:
+            model.design, _ = design_feature(model, code_map, repo, "Refunds")
+        return model
+
+    return run
+
+
+def test_an_edit_of_the_same_length_reaches_the_copy(repo, ask, write):
+    write(repo / "size.py", "x = 1\n")
+    ask()
+    write(repo / "size.py", "x = 2\n")
+
+    assert ask().seen["size.py"] == b"x = 2\n"
+
+
+def test_a_half_written_copy_is_repaired(repo, ask, write):
+    copied = ask().folder / "shop/cart.py"
+    write(copied, "class Ca")
+
+    assert ask().seen["shop/cart.py"] == (repo / "shop/cart.py").read_bytes()
+
+
+@pytest.mark.parametrize("place", ["shop", "extra", ""])
+def test_a_link_in_the_copy_never_changes_other_files(
+    repo, ask, tmp_path, write, place
+):
+    """It could even lead back to the project, which we promised never to change."""
+    outside = tmp_path / "outside"
+    write(outside / "cart.py", "mine")
+    write(outside / "notes.txt", "mine")
+    folder = ask().folder
+    (folder / place).exists() and shutil.rmtree(folder / place)
+    link_folder(folder / place, outside)
+
+    model = ask()
+
+    assert {path.name: path.read_text() for path in outside.iterdir()} == {
+        "cart.py": "mine",
+        "notes.txt": "mine",
+    }
+    assert model.seen["shop/cart.py"] == (repo / "shop/cart.py").read_bytes()
+    assert not (folder / "extra").exists()
+
+
+def test_a_folder_can_become_a_file_and_the_reverse(repo, ask, write):
+    write(repo / "one.py/two.py", "x = 1\n")
+    write(repo / "three.py", "x = 1\n")
+    ask()
+    shutil.rmtree(repo / "one.py")
+    write(repo / "one.py", "x = 2\n")
+    (repo / "three.py").unlink()
+    write(repo / "three.py/four.py", "x = 3\n")
+
+    seen = ask().seen
+
+    assert (seen["one.py"], seen["three.py/four.py"]) == (b"x = 2\n", b"x = 3\n")
+
+
+def test_a_new_folder_name_is_used_in_the_copy(repo, ask):
+    """On Windows, Shop and shop are the same folder, but not in the map."""
+    ask()
+    (repo / "shop").rename(repo / "moving")
+    (repo / "moving").rename(repo / "Shop")
+
+    assert "Shop/cart.py" in ask().seen
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no such settings")
+def test_other_users_cannot_read_the_copy(ask):
+    folder = ask().folder
+    folder.chmod(0o755)
+
+    assert ask().folder.stat().st_mode & 0o777 == 0o700
+
+
+def test_a_scan_during_the_answer_changes_nothing(repo, scan, ask, write):
+    """The answer is about the older code, so it is checked with the older map."""
+
+    def answer(_):
+        write(repo / "late.py", "x = 1\n")
+        write(repo / "shop/cart.py", "\n\n\n\n" + cart)
+        scan()
+        return GOOD | {"summary": "See invented_name."}
+
+    cart = (repo / "shop/cart.py").read_text(encoding="utf-8")
+    before = ask().design.changes
+
+    made = ask(PretendClaude(answer)).design
+
+    assert made.changes == before
+    assert "invented_name" in made.doubts[0]
+
+
+def test_two_programs_never_share_a_copy(repo, scan, ask):
+    def answer(_):
+        with pytest.raises(MapError, match="Another program is asking"):
+            ask()
+        return GOOD
+
+    ask(PretendClaude(answer))
+    ask()  # free again
+
+
+def test_a_deleted_copy_does_not_lose_the_answer(ask):
+    def answer(folder):
+        shutil.rmtree(folder)
+        return GOOD | {"summary": "See invented_name."}
+
+    assert ask(PretendClaude(answer)).design.summary == "See invented_name."
+
+
+def test_the_copy_is_never_made_inside_the_project(repo, scan, monkeypatch):
+    path = scan()
+    monkeypatch.setattr(Path, "home", lambda: repo)
+    model = PretendClaude()
+
     with (
-        engine.open_map_to_read(repo, scan()) as code_map,
-        pytest.raises(AIError, match="No answer"),
+        engine.open_map_to_read(repo, path) as code_map,
+        pytest.raises(MapError, match="inside the project"),
     ):
         design_feature(model, code_map, repo, "Refunds")
 
-    assert model.seen
-    assert not model.folder.exists()
+    assert not (repo / ".find-gaps-quickly").exists()
 
 
-def test_a_copy_that_cannot_be_deleted_does_not_lose_the_answer(
-    repo, scan, monkeypatch, caplog
-):
-    """On Windows, a program that still uses the folder can block this."""
+def test_a_copies_folder_that_leads_into_the_project_is_refused(repo, ask, home):
+    inside = repo / "inside"
+    inside.mkdir()
+    (home / ".find-gaps-quickly").mkdir(parents=True)
+    link_folder(home / ".find-gaps-quickly" / "copies", inside)
 
-    def blocked(path, **_):
-        raise PermissionError(13, "in use", str(path))
+    with pytest.raises(MapError, match="inside the project"):
+        ask()
 
-    model = PretendClaude()
-    path = scan()
-    with (
-        monkeypatch.context() as patch,
-        engine.open_map_to_read(repo, path) as code_map,
-    ):
-        patch.setattr("os.rmdir", blocked)
-        patch.setattr("os.unlink", blocked)
-        made, _ = design_feature(model, code_map, repo, "Refunds")
-
-    assert made.changes
-    assert "Please delete it yourself" in caplog.text
-    assert str(model.folder) in caplog.text
-    shutil.rmtree(model.folder)
+    assert not list(inside.iterdir())
 
 
 def test_a_folder_that_became_a_link_is_never_followed(repo, scan, tmp_path):
     """The files outside are even the same, but they are not part of the project."""
     path = scan()
     outside = (repo / "shop").rename(tmp_path / "outside")
-    if sys.platform == "win32":
-        import _winapi
-
-        _winapi.CreateJunction(str(outside), str(repo / "shop"))
-    else:
-        (repo / "shop").symlink_to(outside)
+    link_folder(repo / "shop", outside)
     model = PretendClaude()
 
     with (
@@ -295,6 +438,97 @@ def test_an_unsure_user_is_marked(design, repo, write):
     text = design(changes=[change], new_files=[])[1]
 
     assert "- `tool/run.py` uses `tool/cart.py` (unsure)" in text
+
+
+def test_invented_names_in_sentences_are_pointed_out(design):
+    """They look just as sure as real ones, so say which ones we did not find."""
+    made, text = design(
+        summary="Cart.total works with shop.cart, GitHub and RefundService.",
+        questions=["Is pay_later, _hidden or shop.gone_file used by payments?"],
+        risks=[{"text": "refund_rows in refunds.py is new.", "path": "", "name": ""}],
+    )
+
+    assert made.doubts == (
+        "These names are in the text, but nowhere in the code. They can be new names "
+        "or mistakes: RefundService, pay_later, _hidden, shop.gone_file, refund_rows.",
+    )
+    assert "RefundService, pay" in text.partition("Could not be confirmed")[2]
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "RefundAPI",
+        "HTTPRefund",
+        "refund()",
+        "refundRow",
+        "Refund.pay_back",
+        "gone_file",
+    ],
+)
+def test_every_kind_of_invented_name_is_noticed(design, name):
+    assert name.removesuffix("()") in design(summary=f"See {name}.")[0].doubts[0]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Many StockItems, one StockItemAPI and pay_now().",
+        "PyTorch, OAuth and SaaS (PDFs, APIs) for refund(s), e.g. a well-known one.",
+        "The page order_detail.html, orderList.tsx, __init__ and __init__.py.",
+        "See https://example.com/read_me/HowTo.",
+    ],
+)
+def test_other_words_are_no_false_alarm(design, repo, write, text):
+    write(repo / "stock.py", "StockItem = StockItemAPI = 1\ndef pay_now(): pass\n")
+
+    assert design(summary=text)[0].doubts == ()
+
+
+NEW = {"path": "shop/quick_refund.py", "purpose": "x", "uses": [], "used_by": []}
+
+
+def test_new_files_are_known_names(design, suggest):
+    assert design(summary="See quick_refund.", new_files=[NEW])[0].doubts == ()
+
+    found, _ = suggest(
+        IDEA | {"why": "See quick_refund.", "design": GOOD | {"new_files": [NEW]}}
+    )
+    assert found.ideas[0].design.doubts == ()
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {"summary": "odd_name"},
+        {"questions": ["odd_name"]},
+        {"changes": [{"path": "app.py", "names": [], "what": "odd_name"}]},
+        {"new_files": [NEW | {"purpose": "odd_name"}]},
+        {"risks": [{"text": "odd_name", "path": "", "name": ""}]},
+    ],
+)
+def test_names_are_checked_in_every_text_of_a_design(design, answer):
+    assert "mistakes: odd_name." in design(**answer)[0].doubts[-1]
+
+
+@pytest.mark.parametrize("field", ["title", "feature", "why", "without_ai", "shows"])
+def test_names_are_checked_in_every_text_of_an_idea(suggest, field):
+    idea = IDEA | {field: "odd_name"}
+    if field == "shows":
+        idea = IDEA | {"evidence": [IDEA["evidence"][0] | {"shows": "odd_name"}]}
+
+    assert "mistakes: odd_name." in suggest(idea)[0].ideas[0].design.doubts[-1]
+
+
+def test_a_quote_cannot_break_out_of_its_code_marks(suggest, repo, write):
+    write(repo / "odd.py", "def pay():\n    x = 'a` ![x](http://bad.example) `b'\n")
+    quote = "x = 'a` ![x](http://bad.example) `b'"
+    proof = {"path": "odd.py", "name": "pay", "quote": quote, "shows": "Yes."}
+
+    _, text = suggest(IDEA | {"evidence": [proof]})
+
+    assert "bad.example" in text
+    assert "bad.example" not in re.sub(r"`[^`\n]*`", "", text)
 
 
 def test_a_long_list_says_what_it_hides(design, repo, write):
@@ -554,7 +788,14 @@ IDEA = {
     "title": "Explain a refund",
     "feature": "Writes a friendly message.",
     "why": "Customers ask about payments.",
-    "evidence": [{"path": "shop/payments.py", "name": "pay", "shows": "A short text."}],
+    "evidence": [
+        {
+            "path": "shop/payments.py",
+            "name": "pay",
+            "quote": "today = datetime.date.today()",
+            "shows": "A short text.",
+        }
+    ],
     "without_ai": "A fixed text is enough for most shops.",
     "design": GOOD,
 }
@@ -578,7 +819,10 @@ def test_a_suggestion_has_evidence_and_a_way_without_ai(suggest):
 
     assert "as the AI understands it:** A small shop." in text
     assert "## 1. Explain a refund\n\nWrites a friendly message." in text
-    assert "- `pay` at `shop/payments.py:8`: A short text." in text
+    assert (
+        "- `pay` at `shop/payments.py:8`: A short text.\n"
+        "  - Line 9: `today = datetime.date.today()`\n" in text
+    )
     assert "**Without AI:** A fixed text is enough for most shops." in text
     assert "### Files to change (1)" in text
     assert "## 2. Second" in text
@@ -596,7 +840,7 @@ def test_a_suggestion_has_evidence_and_a_way_without_ai(suggest):
     ],
 )
 def test_evidence_must_be_code_that_exists(suggest, path, name, doubt):
-    bad = {"path": path, "name": name, "shows": "Proof."}
+    bad = {"path": path, "name": name, "quote": "def main():", "shows": "Proof."}
 
     found, text = suggest(IDEA | {"evidence": [bad]}, IDEA)
 
@@ -607,9 +851,46 @@ def test_evidence_must_be_code_that_exists(suggest, path, name, doubt):
     assert found.ideas[1].design.doubts == ()  # each idea has its own doubts
 
 
+@pytest.mark.parametrize(
+    ("quote", "line"),
+    [
+        ("x = 1", None),  # too short to prove anything
+        ("total = price * 2", 6),  # the first one is above the name
+        ("total  =  price*2", None),
+        ("def pay(price):\n\n    total  = price * 2", 5),
+        ("    total = price * 2\n    return totals", None),
+        ("return total", 7),
+        ("if user.is_admin_disabled:", 8),
+        ("if user.is_admin", None),  # says the opposite
+        ("is_admin_disabled", None),
+        ("return total\nrefunds", None),
+        ("y = 200", None),  # 7 letters
+        ("charge(price)", None),
+        ("", None),
+    ],
+)
+def test_a_quote_must_be_in_the_code(suggest, repo, write, quote, line):
+    write(
+        repo / "bill.py",
+        "x = 1\ntotal = price * 2\n\n\ndef pay(price):\n    total = price * 2\n"
+        "    return total\n    if user.is_admin_disabled:\n        y = 200\n",
+    )
+    proof = {"path": "bill.py", "name": "pay", "quote": quote, "shows": "It doubles."}
+
+    found, text = suggest(IDEA | {"evidence": [proof]})
+
+    [idea] = found.ideas
+    assert [item.line for item in idea.evidence] == ([line] if line else [])
+    if not line:
+        assert "It doubles." not in text.partition("Could not be confirmed")[0]
+        assert "a line that is not in bill.py" in idea.design.doubts[0]
+
+
 def test_every_text_of_a_suggestion_stays_plain_text(suggest):
     bad = "![x](http://bad.example/?q=1)"
-    evidence = [{"path": "app.py", "name": "main", "shows": bad}]
+    evidence = [
+        {"path": "app.py", "name": "main", "quote": "def main():", "shows": bad}
+    ]
     texts = dict.fromkeys(("title", "feature", "why", "without_ai"), bad)
 
     _, text = suggest(IDEA | texts | {"evidence": evidence}, product=bad)

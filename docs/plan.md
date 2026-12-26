@@ -26,6 +26,7 @@ find-gaps-quickly/
 ├── docs/plan.md               phase 1
 ├── docs/guide.md              phase 20  what every part is
 ├── docs/feedback.md           phase 27  one example and five questions for developers
+├── docs/how-it-works.md       phase 27  the journey of a user, and what is missing
 ├── src/find_gaps_quickly/
 │   ├── cli.py                 phase 1, finished in 8
 │   ├── __main__.py            phase 25  starts cli.py with `python -m`
@@ -42,6 +43,7 @@ find-gaps-quickly/
 │   ├── design_report.py       phase 26  turns a design into a document
 │   ├── paths.py               phase 13  spots tests and migrations
 │   ├── programs.py            phase 22  finds claude and git safely
+│   ├── locks.py               phase 27  one program at a time per copy
 │   ├── search/                phase 13  finds files without AI
 │   │   ├── words.py                     splits names into words
 │   │   ├── keywords.py                  ranks files by words
@@ -397,6 +399,29 @@ It really used the map: once in each of the 10 answers, then it read the code it
 **What we checked:** the two suggestion documents and the first two designs name 86 places in the code, such as a function with its line. A separate script compared each one with the file: all 86 were right. This shows that the places are real, not that every sentence about them is true.
 
 **What we do not know:** if the ideas are good. Nobody who knows these products has read them. Showing them to a few developers is the next real test, and no more code can replace it. `docs/feedback.md` is a page for that: one example and five questions.
+
+## Fewer made-up claims, and faster (after phase 27)
+
+Done on 26 December 2026, before the paid phases.
+
+**Made-up claims.** We first looked at the four real documents from phases 26 and 27. The check of places worked, but nothing checked the sentences. One name, `quick_search`, was nowhere in the project. Now each piece of evidence needs a whole line of code, and names in sentences are looked up too. In two new real runs, all 23 quoted lines were found. The first check was too loose, because it accepted part of a line. We made it strict and checked the same 23 again: all were still found. We compared the riskier claims with the code by hand and found no false one. This is a small check by the people who built the tool, so it does not show how often claims are false.
+
+**Speed.** Every question made a new copy of the project, and the first read of new files was slow. Now the copy is kept. This helps from the second question on, and mostly on a large project. The first question is not faster.
+
+| One run each | Copy | Before | After |
+|---|---|---|---|
+| `design`, Polar, a question about quick search | Ready | 62 s, $0.55 | 43 s, $0.50 |
+| `design`, Polar, one practice question | Ready | 79 s, $0.54 | 51 s, $0.52 |
+| `design`, InvenTree, one practice question | Ready | 58 s, $0.75 | 56 s, $0.79 |
+| `design`, the other 4 practice questions, on average | New | 55 s, $0.52 | 57 s, $0.68 |
+| `suggest`, InvenTree | Ready | 123 s, $1.20 | 94 s, $1.06 |
+| `suggest`, Polar | Ready | 171 s, $1.66 | 95 s, $1.25 |
+
+**These times are rough.** The same copy step took from 4 to 80 seconds on this computer, because other programs were busy. The AI's own time also changes from run to run. The instructions changed too, so we cannot say how much of the change for `suggest` came from the copy. The higher cost on new copies comes mostly from one question ($0.76, then $1.34). We do not know if that is chance.
+
+**Did the list of files get worse?** We repeated the 6 practice questions from phase 26. `design` found the same share of files in all 6. Precision stayed 100% on InvenTree and went from 71% to 67% on Polar, because of one question. With so few questions, that can be chance.
+
+`docs/how-it-works.md` describes the whole journey of a user, and what is missing.
 
 ## Which MCP servers and agents we need
 

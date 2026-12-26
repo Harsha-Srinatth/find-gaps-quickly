@@ -1,6 +1,6 @@
 # Guide: what is what
 
-Read this to understand the whole project. It explains each part, why it is built that way, and how to check it yourself.
+Read this to understand the whole project. It explains each part, why it is built that way, and how to check it yourself. For the view of a user, read `how-it-works.md`.
 
 **What is proven, and what is not**
 
@@ -12,7 +12,8 @@ Read this to understand the whole project. It explains each part, why it is buil
 | AI agent | Works with a real AI. In a small test it was **not** better than Claude Code alone: a few more right files, more wrong ones, and 2.5 to 4 times the cost |
 | Claude Code baseline | Works with a real AI, and cannot read outside its folder |
 | `design` | Works with a real AI. In a small test, its list of files was about as good as that of Claude Code alone. Nobody has judged the quality of the designs yet |
-| `suggest` | Works with a real AI, tried once on each project. All places shown in the documents were right. Nobody has judged the ideas yet |
+| `suggest` | Works with a real AI, tried twice on each project. In the first documents, all named places were right. In the last two, all 23 quoted lines were found. Nobody has judged the ideas yet |
+| Made-up claims | Files, names and quotes are checked. A false sentence about a real line is **not** detected |
 | MCP server | Works with Claude Code. In a small test, Claude Code did **not** find more files with our map than without it |
 
 These are small practice tests, so do not say this tool is better than another. The numbers are in `plan.md`, phases 21 to 27.
@@ -50,18 +51,18 @@ A second command, `design`, goes further than a list:
 "Add refunds to payments"  +  the saved map
    │
    ▼
-engine.py              copies only the mapped Python files to a temporary folder
+engine.py              updates a copy with only the mapped Python files
    ▼
 ai/designer.py         an AI reads the copy and proposes a design
    ▼
-ai/designer.py         looks up every file and name in the map
+ai/designer.py         looks up every file and name
    ▼
 design_report.py       draws before and after, and lists what could break
    ▼
-a Markdown document. The temporary copy is deleted
+a Markdown document. The copy stays, for the next question
 ```
 
-`suggest` works the same way, but without a question from you. The AI looks for three places where AI could help, and designs each one.
+`suggest` works the same way, but without a question from you. The AI looks for three places where AI could help, and designs each one. It must quote a line of code for each piece of evidence, and we search for that line.
 
 `engine.py` runs the scan steps in order. `cli.py` reads what you type, and `report.py` turns results into text.
 
@@ -99,7 +100,7 @@ An agent is an AI in a loop: it asks for something, our code does it, and the AI
 
 ## The main ideas
 
-**Fingerprint (hash).** A short code made from a file's content. If it is the same as last time, the file is not read again. See `engine.py`.
+**Fingerprint (hash).** A short code made from a file's content. If it is the same as last time, the file is not analysed again. See `engine.py`.
 
 **Threads.** Four files are parsed at the same time. Only one thread writes to the database, so the threads cannot disturb each other.
 
@@ -115,9 +116,11 @@ An agent is an AI in a loop: it asks for something, our code does it, and the AI
 
 **The AI proposes, the map checks.** An AI can state things that are not true. So in a design, these parts come from the code and not from the AI: the line numbers, the arrows between existing files, and the list of files and tests that import a changed file. Names of constants and fields are not in the map, so we look for the word in the file and write "found as text". What we cannot find is listed under "Could not be confirmed". The summary, the reasons, the risks and the new files are the AI's ideas. See `ai/designer.py`.
 
-**Evidence for an idea.** An AI can always invent a nice idea. So `suggest` asks for code that shows the need, and we only show evidence whose name we found in the file. It also asks for the simplest way without AI, because that is often enough.
+**Evidence for an idea.** An AI can always invent a nice idea. So `suggest` asks for code that shows the need, with one whole line as a quote. We search for that exact line, because part of a line can mean the opposite: `if is_admin` is also in `if is_admin_disabled`. We only show evidence that is really there. This proves the line, not the sentence about it. It also asks for the simplest way without AI, because that is often enough.
 
-**A copy for the AI.** `design` and `suggest` let the AI read code by itself, which was cheaper and more precise than our own agent in phase 24. But a project folder can also hold passwords, such as in `.env`. So the AI gets a temporary copy with only the mapped Python files. If a file was changed, added or deleted after the last scan, nothing is sent and you are asked to scan again.
+**Names in sentences.** A made-up function name in a sentence looks as sure as a real one. So we look for words that look like code, such as `refund_rows`, `RefundService` or `refund()`, in all mapped files. Names that are nowhere are listed under "Could not be confirmed". They can be good new names, or mistakes.
+
+**A copy for the AI.** `design` and `suggest` let the AI read code by itself, which was cheaper and more precise than our own agent in phase 24. But a project folder can also hold passwords, such as in `.env`. So the AI gets a copy with only the mapped Python files. It stays in `.find-gaps-quickly/copies` in your home folder, and only changed files are written again. A new copy each time was slow: the first read of 2,839 new files took 15 to 33 seconds on Windows, and the next read less than a second. Virus checks are the likely reason. This only helps from the second question on. The downside is a second copy of the code on your disk. If two questions about one project run at the same time, the second one is refused, because it could change the files while the first AI reads them. `locks.py` does this. Links inside the copy are removed and never followed, because they could lead back to your project. The map is also frozen in memory while the AI works, so a new scan cannot mix old and new line numbers. The accuracy test also leaves one copy for each question, so you can delete that folder afterwards. If a file was changed, added or deleted after the last scan, nothing is sent and you are asked to scan again.
 
 **Mermaid.** A small text language for diagrams. GitHub and many editors show it as a picture, and it is still readable as text.
 
@@ -132,10 +135,11 @@ An agent is an AI in a loop: it asks for something, our code does it, and the AI
 | `models.py` | The shape of each fact. Every fact has a file, a line, and "certain" or "unsure" |
 | `paths.py` | Says if a path is a test or a database migration |
 | `programs.py` | Finds `claude` and `git` safely |
+| `locks.py` | Lets only one program at a time use a copy |
 | `scanner.py` | Finds files |
 | `languages/` | One reader per language. Only Python for now |
 | `storage.py` | The only file that uses SQLite |
-| `engine.py` | Runs the scan |
+| `engine.py` | Runs the scan, and keeps the copy for the AI |
 | `mcp_server.py` | Lets an AI app such as Claude Code use the map |
 | `report.py`, `design_report.py` | Turn results into text for you |
 | `__main__.py` | Starts the tool with `python -m find_gaps_quickly` |
@@ -199,7 +203,7 @@ uv run python -m find_gaps_quickly.evaluation predict benchmarks/inventree.json 
 uv run python -m find_gaps_quickly.evaluation compare benchmarks/inventree.json predictions/words.json predictions/agent.json predictions/map.json predictions/claude.json --first 5
 ```
 
-`claude-code` is Claude Code alone. `design` scores the files to change of our `design` command. `claude-code-map` is the same, plus our MCP server. If the server does not work, the test stops with an error, because the answer would come from Claude Code alone. The score also shows in how many answers the map was used.
+`claude-code` is Claude Code alone. `design` scores the files to change of our `design` command. `claude-code-map` is Claude Code plus our MCP server. If the server does not work, the test stops with an error, because the answer would come from Claude Code alone. The score also shows in how many answers the map was used.
 
 `--first 5` uses only the first 5 practice questions, to save your limits. Leave it out and add `--resume` to ask the rest later. It cannot be used with `--final`.
 
@@ -216,6 +220,7 @@ Change one thing, run the test, see it fail, then undo it.
 | `cancel_futures=True` to `False` | `engine.py` | `uv run pytest tests/test_engine.py` | One test fails: files are still read after an error |
 | `if path in real` to `if True` | `ai/agent.py` | `uv run pytest tests/test_agent.py` | A file that is not in the map gets through, so a test fails |
 | `FOLDER_SHARE = 0.5` to `0` | `search/keywords.py` | `uv run pytest tests/test_search.py` | A file no longer gains from its folder, so one test fails |
+| The first `if line:` to `if True:` | `ai/designer.py` | `uv run pytest tests/test_design.py` | Evidence with an invented quote gets through, so tests fail |
 | `size + needed > max_letters` to `size > max_letters` | `search/outline.py` | `uv run pytest tests/test_search.py` | The outline goes over its limit, so tests fail |
 
 ## Settings we chose without proof
@@ -244,5 +249,6 @@ These are sensible starting points, not measured results. Change one at a time a
 - Names such as OAuth or GitHub are split into two words, so `oauth` does not find `OAuth`.
 - `claude -p` reports an estimated cost, not your real bill.
 - With `--ai`, parts of your code are sent to Anthropic. The tool says so every time, but it does not look for passwords inside the code first.
+- A name in a sentence is only checked if it looks like code. Plain words such as `refund` are not, and neither is the short description of the product. A few known names, such as GitHub, are skipped.
 - "What could break" only knows imports. It does not see links through settings, templates, web requests or other languages.
 - `design` and `suggest` do not see files that are not Python, such as the website of a project. The AI is asked to say so under the questions.

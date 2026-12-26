@@ -2,7 +2,7 @@
 
 I am building a tool that reads a Python project and shows where an AI feature could fit, what it would change and some of what could break. It does this before anyone writes code.
 
-Below is one real result, then five questions. Reading takes about 5 minutes, and you do not need to know the example project. **Critical answers help me most.** If you would never use this, please tell me why.
+Below is one real result, then five questions. The tool is free, but its AI steps use your own Claude plan. Reading takes about 5 minutes, and you do not need to know the example project. **Critical answers help me most.** If you would never use this, please tell me why.
 
 ## The example
 

@@ -4,9 +4,11 @@ The command line calls this. A website or MCP server can call it too.
 """
 
 import hashlib
+import os
 import sys
+from collections.abc import Container, Iterator
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import ExitStack
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -17,6 +19,7 @@ from find_gaps_quickly.languages.base import (
     LanguageReader,
     UnreadableCodeError,
 )
+from find_gaps_quickly.locks import only_one
 from find_gaps_quickly.models import SkippedPath, SourceFile
 from find_gaps_quickly.scanner import check_folder, scan
 from find_gaps_quickly.storage import CodeMap, MapError, OldMapError
@@ -39,10 +42,13 @@ def default_map_path(root: Path) -> Path:
 
     The short code at the end keeps two folders with the same name apart.
     """
+    return Path.home() / ".find-gaps-quickly" / "maps" / f"{_short_name(root)}.db"
+
+
+def _short_name(root: Path) -> str:
     root = root.resolve()
     code = hashlib.sha256(str(root).encode(errors="surrogateescape")).hexdigest()[:8]
-    name = f"{root.name or 'root'}-{code}.db"
-    return Path.home() / ".find-gaps-quickly" / "maps" / name
+    return f"{root.name or 'root'}-{code}"
 
 
 def open_map_to_update(root: Path, map_path: Path) -> CodeMap:
@@ -88,36 +94,93 @@ def check_new_document(root: Path, path: Path) -> None:
         raise MapError(f"The folder of {path} does not exist.")
 
 
-def copy_code(root: Path, code_map: CodeMap, target: Path) -> None:
-    """Copy every file in the map to `target`, and nothing else.
+@contextmanager
+def code_copy(root: Path, code_map: CodeMap) -> Iterator[Path]:
+    """Give a folder with a copy of the files in the map, and nothing else.
+
+    The copy stays in the home folder, next to the map. The first read of 2,839 new
+    files took 15 to 33 seconds on Windows, and the next read less than one. So it is
+    faster to change the old copy than to make a new one.
+
+    Only one program at a time may use a copy, because another one could change the
+    files while an AI reads them.
+    """
+    root = root.resolve()
+    copies = (Path.home() / ".find-gaps-quickly" / "copies").resolve()
+    target = copies / _short_name(root)
+    if target.is_relative_to(root):
+        raise MapError(f"{target} is inside the project, which is never changed.")
+    copies.mkdir(parents=True, exist_ok=True)
+    with only_one(copies / f"{target.name}.lock") as free:
+        if not free:
+            raise MapError(
+                f"Another program is asking an AI about {root} right now.\n"
+                "Try again when it is finished."
+            )
+        _update_copy(root, code_map, target)
+        yield target
+
+
+def _update_copy(root: Path, code_map: CodeMap, target: Path) -> None:
+    """Make `target` the same as the map.
 
     Stops if the project is newer than the map, because then the names and line
     numbers in the map would be wrong.
     """
-    root = root.resolve()
     saved = code_map.fingerprints()
     scan_again = f'Run this first: find-gaps-quickly scan "{root}"'
     known = saved.keys() | {item.path for item in code_map.skipped()}
-    new = sorted({file.path for file in scan(root).files} - known)
+    found = {file.path for file in scan(root).files}  # never follows a link
+    new = sorted(found - known)
     if new:
         raise MapError(f"{new[0]} is new after the last scan.\n{scan_again}")
 
     def copy(file: SourceFile) -> None:
-        source = (root / file.path).resolve()
-        try:
-            # A file can become a link to a place outside the project.
-            code = source.read_bytes() if source.is_relative_to(root) else None
-        except FileNotFoundError:
-            code = None
+        code = _read(root / file.path) if file.path in found else None
         reader = READER_BY_LANGUAGE[file.language]
         if code is None or _fingerprint(reader, code) != saved[file.path]:
             raise MapError(f"{file.path} changed after the last scan.\n{scan_again}")
         copied = target / file.path
-        copied.parent.mkdir(parents=True, exist_ok=True)
-        copied.write_bytes(code)
+        if _read(copied) != code:
+            copied.parent.mkdir(parents=True, exist_ok=True)
+            copied.write_bytes(code)
 
+    if _is_link(target):
+        target.unlink()
+    target.mkdir(exist_ok=True)
+    target.chmod(0o700)  # other users of this computer must not read the code
+    _remove_others(target, "", saved)
     with ThreadPoolExecutor(READING_THREADS) as threads:
         list(threads.map(copy, code_map.files()))
+
+
+def _remove_others(folder: Path, start: str, wanted: Container[str]) -> None:
+    """Remove every file that is not wanted, every link, and then empty folders.
+
+    A link is never followed, because it can lead to files outside the copy.
+    """
+    for item in list(os.scandir(folder)):
+        path = Path(item.path)
+        if item.is_symlink() or item.is_junction():
+            path.unlink()
+        elif item.is_dir():
+            _remove_others(path, f"{start}{item.name}/", wanted)
+            if not any(path.iterdir()):
+                path.rmdir()
+        elif f"{start}{item.name}" not in wanted:
+            path.unlink()
+
+
+def _read(path: Path) -> bytes | None:
+    try:
+        return path.read_bytes()
+    except FileNotFoundError:
+        return None
+
+
+def _is_link(path: Path) -> bool:
+    """Windows has a second kind of link for folders, called a junction."""
+    return path.is_symlink() or path.is_junction()
 
 
 def update_map(root: Path, code_map: CodeMap) -> UpdateReport:
